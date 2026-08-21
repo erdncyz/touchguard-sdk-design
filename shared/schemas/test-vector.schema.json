@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://touchguard.dev/schemas/v1/test-vector.schema.json",
+  "title": "TouchGuard cross-platform test vector",
+  "description": "A synthetic touch stream plus expectations, consumed identically by the Kotlin and Swift engine test suites to prove parity against shared/detection-spec.md.",
+  "type": "object",
+  "required": ["name", "specVersion", "description", "screen", "samples", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "specVersion": { "type": "integer", "const": 1 },
+    "description": { "type": "string" },
+    "category": {
+      "type": "string",
+      "enum": ["human", "automation", "false-positive-guard", "availability", "boundary"],
+      "description": "false-positive-guard vectors MUST NOT classify as AUTOMATION; that is a hard release gate."
+    },
+    "screen": {
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 }
+      },
+      "$comment": "width/height of 0 exercises the 'no screen size -> spatial features UNAVAILABLE' path."
+    },
+    "config": {
+      "type": "object",
+      "description": "Overrides applied on top of the spec defaults. Absent keys use defaults from detection-spec.md section 9.",
+      "additionalProperties": true
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accessibilityActive": { "type": "boolean", "default": false },
+        "isEmulator": { "type": "boolean", "default": false }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "description": "Chronologically ordered touch samples, fed through the real gesture builder. No test-only shortcut into the engine is permitted.",
+      "items": {
+        "type": "object",
+        "required": ["pointerId", "phase", "t", "x", "y"],
+        "additionalProperties": false,
+        "properties": {
+          "pointerId": { "type": "integer" },
+          "phase": { "type": "string", "enum": ["DOWN", "MOVE", "UP", "CANCEL"] },
+          "t": { "type": "number", "description": "Seconds, monotonic, relative to session start." },
+          "x": { "type": "number", "description": "Device pixels." },
+          "y": { "type": "number" },
+          "pressure": { "type": ["number", "null"] },
+          "size": { "type": ["number", "null"] },
+          "major": { "type": ["number", "null"] },
+          "minor": { "type": ["number", "null"] },
+          "toolType": { "type": "string", "enum": ["FINGER", "STYLUS", "MOUSE", "UNKNOWN"], "default": "FINGER" },
+          "scroll": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "required": ["classification"],
+      "additionalProperties": false,
+      "properties": {
+        "classification": { "$ref": "result.schema.json#/$defs/classification" },
+        "classificationReason": { "type": "string" },
+        "gestureCount": { "type": "integer", "minimum": 0 },
+        "gestureTypes": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "description": "Expected gesture-type histogram; validates segmentation independently of scoring."
+        },
+        "automationScore": { "$ref": "#/$defs/expectedNumber" },
+        "confidence": { "$ref": "#/$defs/expectedNumber" },
+        "signals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "timing": { "$ref": "#/$defs/expectedSignal" },
+            "repetition": { "$ref": "#/$defs/expectedSignal" },
+            "trajectory": { "$ref": "#/$defs/expectedSignal" },
+            "coordinate": { "$ref": "#/$defs/expectedSignal" },
+            "environment": { "$ref": "#/$defs/expectedSignal" }
+          }
+        },
+        "notAutomation": {
+          "type": "boolean",
+          "description": "When true the only assertion is that classification != AUTOMATION. Used by the false-positive regression suite so that recalibration does not require regenerating exact values."
+        }
+      }
+    },
+    "tolerance": { "type": "number", "default": 0.001, "description": "Absolute tolerance for pinned numeric expectations." }
+  },
+  "$defs": {
+    "expectedNumber": {
+      "description": "Either an exact value (compared within tolerance) or an inclusive range. Ranges are used where a value depends on a constant expected to be recalibrated.",
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "object",
+          "required": ["min", "max"],
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" }
+          }
+        }
+      ]
+    },
+    "expectedSignal": {
+      "type": "object",
+      "required": ["availability"],
+      "additionalProperties": false,
+      "properties": {
+        "availability": { "type": "string", "enum": ["AVAILABLE", "UNAVAILABLE", "UNKNOWN"] },
+        "value": { "$ref": "#/$defs/expectedNumber" }
+      }
+    }
+  }
+}

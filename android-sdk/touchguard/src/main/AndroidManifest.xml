@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    TouchGuard declares ZERO permissions, and this is a load-bearing part of the privacy design
+    rather than an omission: a library's manifest is merged into the host app's, so any permission
+    requested here would silently become a permission the host app requests. An integrator can
+    verify the claim in docs/privacy.md by reading their own merged manifest.
+
+    In particular: no READ_PHONE_STATE (IMEI/IMSI), no ACCESS_WIFI_STATE (MAC/SSID), no BLUETOOTH,
+    no location, no AD_ID, no storage. The SDK cannot read those values, not merely declines to.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://touchguard.dev/schemas/v1/telemetry.schema.json",
+  "title": "TouchGuard telemetry envelope",
+  "description": "Body of POST /v1/results. Aggregate only: no raw coordinates, no pressure samples, no trajectories, under any privacy mode.",
+  "type": "object",
+  "required": ["schemaVersion", "installationId", "sessionId", "device", "classification", "clientTimestamp", "privacyMode", "analysis"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "userId": { "type": ["string", "null"], "maxLength": 128 },
+    "installationId": { "$ref": "result.schema.json#/properties/installationId" },
+    "sessionId": { "$ref": "result.schema.json#/properties/sessionId" },
+    "device": { "$ref": "result.schema.json#/$defs/deviceInfo" },
+    "classification": { "$ref": "result.schema.json#/$defs/classification" },
+    "clientTimestamp": {
+      "type": "integer",
+      "description": "Client epoch ms. Untrusted; the server stores its own received_at alongside."
+    },
+    "sessionStartedAt": { "type": ["integer", "null"], "description": "Client epoch ms." },
+    "privacyMode": { "type": "string", "enum": ["STRICT", "BALANCED"] },
+    "context": { "$ref": "result.schema.json#/$defs/touchContext" },
+    "action": { "type": ["string", "null"], "maxLength": 64 },
+    "sdkVersion": { "type": "string" },
+    "modelVersion": { "type": "string" },
+    "specVersion": { "type": "integer" },
+    "analysis": {
+      "type": "object",
+      "description": "Aggregate scores. Sent in every privacy mode, and required: a classification with no score, confidence or gesture count cannot be interpreted by a risk engine or stored without inventing values. Both SDKs have always populated it.",
+      "required": ["automationScore", "confidence", "gestureCount"],
+      "additionalProperties": false,
+      "properties": {
+        "automationScore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "gestureCount": { "type": "integer", "minimum": 0 },
+        "totalGesturesObserved": { "type": "integer", "minimum": 0 },
+        "classificationReason": {
+          "type": "string",
+          "enum": ["INSUFFICIENT_DATA", "NO_SIGNALS", "LOW_CONFIDENCE", "INDETERMINATE", "SCORE_HUMAN", "SCORE_AUTOMATION"]
+        }
+      }
+    },
+    "signals": {
+      "type": "object",
+      "description": "BALANCED mode only. Irreversible aggregate risk values in [0,1] — they cannot reconstruct any gesture.",
+      "additionalProperties": false,
+      "properties": {
+        "timing": { "$ref": "#/$defs/signal" },
+        "repetition": { "$ref": "#/$defs/signal" },
+        "trajectory": { "$ref": "#/$defs/signal" },
+        "coordinate": { "$ref": "#/$defs/signal" },
+        "environment": { "$ref": "#/$defs/signal" }
+      }
+    },
+    "gestureTypeCounts": {
+      "type": "object",
+      "description": "BALANCED mode only. Counts per gesture type.",
+      "additionalProperties": { "type": "integer", "minimum": 0 },
+      "propertyNames": { "enum": ["TAP", "DOUBLE_TAP", "LONG_PRESS", "SWIPE", "DRAG", "SCROLL", "MULTI_TOUCH", "UNKNOWN"] }
+    },
+    "contextFlags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "isEmulator": { "type": ["boolean", "null"] },
+        "accessibilityActive": { "type": ["boolean", "null"] },
+        "pressureCapable": { "type": ["boolean", "null"] },
+        "areaCapable": { "type": ["boolean", "null"] }
+      },
+      "$comment": "Context, not risk. accessibilityActive is transmitted so an integrator can apply its own policy; it never raises the automation score."
+    }
+  },
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "required": ["value", "availability"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "availability": { "type": "string", "enum": ["AVAILABLE", "UNAVAILABLE", "UNKNOWN"] }
+      }
+    }
+  },
+  "$comment": "Explicitly NOT part of this schema in any privacy mode: x, y, normalized coordinates, pressure samples, contact area samples, per-gesture timestamps, resampled paths, trajectory point lists."
+}

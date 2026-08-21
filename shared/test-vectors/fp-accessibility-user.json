@@ -1,0 +1,980 @@
+{
+  "name": "fp-accessibility-user",
+  "specVersion": 1,
+  "description": "Assistive-service-synthesized taps at exact element centres with uniform durations, with accessibilityActive set. Genuinely indistinguishable from a script, so UNKNOWN is the honest answer -- but never AUTOMATION.",
+  "category": "false-positive-guard",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "flags": {
+    "accessibilityActive": true
+  },
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.04,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.08,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.264118,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.304118,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.344118,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 4.023207,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.063207,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 4.103207,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 5.336852,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.376852,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 5.416852,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 7.261176,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.301176,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 7.341176,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 8.902273,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.942273,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 8.982273,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 10.322624,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.362624,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 10.402624,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 12.447694,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 12.487694,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 12.527694,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 14.857313,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 14.897313,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 14.937313,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 16.396586,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 16.436586,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 16.476586,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 17.577539,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 17.617539,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 17.657539,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 19.159206,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 19.199206,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 19.239206,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 21.118627,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 21.158627,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 21.198627,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 22.625187,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 22.665187,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 22.705187,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 24.197035,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 24.237035,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 24.277035,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 25.900377,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 25.940377,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 25.980377,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 27.823623,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 27.863623,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 27.903623,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 29.201845,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 29.241845,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 29.281845,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 31.306359,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 31.346359,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 31.386359,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 33.747208,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 33.787208,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 33.827208,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 35.090555,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 35.130555,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 35.170555,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 35.979072,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 36.019072,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 36.059072,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 36.770011,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 36.810011,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 36.850011,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 38.399317,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 38.439317,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 38.479317,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 39.86865,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 39.90865,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 39.94865,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 40.573041,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 40.613041,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 40.653041,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 42.023559,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 42.063559,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 42.103559,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 43.295174,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 43.335174,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 43.375174,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 44.956426,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 44.996426,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 45.036426,
+      "x": 720.0,
+      "y": 2100.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 47.165805,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 47.205805,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 47.245805,
+      "x": 400.0,
+      "y": 2700.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 49.235296,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 49.275296,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 49.315296,
+      "x": 240.0,
+      "y": 600.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 51.640171,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 51.680171,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 51.720171,
+      "x": 720.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 52.411955,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 52.451955,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 52.491955,
+      "x": 1200.0,
+      "y": 900.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 54.427781,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 54.467781,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 54.507781,
+      "x": 720.0,
+      "y": 1500.0,
+      "pressure": 1.0,
+      "major": 0.0
+    }
+  ],
+  "expected": {
+    "classification": "UNKNOWN",
+    "classificationReason": "LOW_CONFIDENCE",
+    "gestureCount": 34,
+    "gestureTypes": {
+      "TAP": 34
+    },
+    "signals": {
+      "timing": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.602
+        }
+      },
+      "repetition": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.15
+        }
+      },
+      "trajectory": {
+        "availability": "UNKNOWN"
+      },
+      "coordinate": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.824
+        }
+      },
+      "environment": {
+        "availability": "UNAVAILABLE"
+      }
+    },
+    "notAutomation": true,
+    "automationScore": {
+      "min": 0.0,
+      "max": 0.455
+    },
+    "confidence": {
+      "min": 0.0,
+      "max": 1.0
+    }
+  }
+}

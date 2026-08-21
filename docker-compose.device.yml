@@ -1,0 +1,25 @@
+# Overlay for testing from a real phone on the same Wi-Fi.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.device.yml up -d --build api
+#
+# The only thing it changes is the host binding: `docker-compose.yml` publishes the API on
+# 127.0.0.1 so nothing outside this Mac can reach it, which is the right default and the reason this
+# relaxation lives in a separate file you have to name on the command line rather than in a comment
+# someone uncomments and forgets.
+#
+# What that means while it is running: every device on the local network can reach an API that
+# accepts plain HTTP (`TG_REQUIRE_HTTPS=false`), holds a shared ingest key, and serves the operator
+# console at `/ui` with `dev-operator-key`. On a home or office Wi-Fi that is a test rig; on a
+# conference or hotel network it is an open database of behavioral history. Bring it down when the
+# test is over:
+#
+#   docker compose down
+#
+# The database stays on 127.0.0.1 either way — a phone has no business reaching Postgres.
+
+# `!override` is load-bearing: Compose *merges* `ports` lists by default, so without it the service
+# would try to publish 127.0.0.1:8000 and 0.0.0.0:8000 at once and fail to bind the second.
+services:
+  api:
+    ports: !override
+      - "0.0.0.0:8000:8000"

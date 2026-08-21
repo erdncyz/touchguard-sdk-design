@@ -1,0 +1,56 @@
+# Local development and the test run. Not a production topology: no TLS terminator, no replicas, no
+# secret manager, and the passwords below are literals in a committed file.
+#
+#   docker compose up -d db
+#   docker compose run --rm api pytest -q
+#   docker compose up api
+#
+# `docker compose run --rm api pytest -q` works whether or not `db` is up: the suite builds its
+# schema in an in-memory SQLite database, and the one Postgres-backed test skips itself unless
+# TG_TEST_DATABASE_URL points somewhere reachable (compose sets it, so it runs here).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: touchguard
+      POSTGRES_PASSWORD: touchguard
+      POSTGRES_DB: touchguard
+    ports:
+      # Exposed for psql and for running the suite outside the container. Bound to localhost only.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # api waits on this rather than sleeping: pg_isready succeeding is the actual precondition.
+      test: ["CMD-SHELL", "pg_isready -U touchguard -d touchguard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TG_DATABASE_URL: postgresql+psycopg://touchguard:touchguard@db:5432/touchguard
+      #: Same URL again, under the name the Postgres integration test looks for.
+      TG_TEST_DATABASE_URL: postgresql+psycopg://touchguard:touchguard@db:5432/touchguard
+      # Development only — see backend/.env.example for what each of these relaxes and why it must
+      # not be relaxed in a real deployment.
+      TG_ENVIRONMENT: development
+      TG_REQUIRE_HTTPS: "false"
+      TG_OPERATOR_API_KEYS: dev-operator-key
+      TG_DEV_SHARED_INGEST_KEY: dev-shared-ingest-key
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Migrations run before the server, in the same container that will serve traffic: the schema a
+    # request meets is the one this image was built against.
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  pgdata:

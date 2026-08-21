@@ -1,0 +1,21 @@
+# Python
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+# Never commit a real one — `backend/.env.example` is the documented template.
+.env
+
+# Android / Gradle
+.gradle/
+android-sdk/**/build/
+local.properties
+
+# Swift / Xcode
+ios-sdk/.build/
+*.xcuserdatad
+.swiftpm/
+
+# macOS
+.DS_Store

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material3 dark theme, so the dashboard is readable while the eye is on the numbers. -->
+    <style name="Theme.TouchGuardSample" parent="android:Theme.Material.NoActionBar" />
+</resources>

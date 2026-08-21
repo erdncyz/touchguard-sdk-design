@@ -1,0 +1,2564 @@
+{
+  "name": "bot-linear-swipes",
+  "specVersion": 1,
+  "description": "Scripted linear drags: perfect straight lines at constant velocity.",
+  "category": "automation",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 720.0,
+      "y": 2200.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.015789,
+      "x": 720.0,
+      "y": 2136.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.031579,
+      "x": 720.0,
+      "y": 2073.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.047368,
+      "x": 720.0,
+      "y": 2010.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.063158,
+      "x": 720.0,
+      "y": 1947.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.078947,
+      "x": 720.0,
+      "y": 1884.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.094737,
+      "x": 720.0,
+      "y": 1821.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.110526,
+      "x": 720.0,
+      "y": 1757.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.126316,
+      "x": 720.0,
+      "y": 1694.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.142105,
+      "x": 720.0,
+      "y": 1631.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.157895,
+      "x": 720.0,
+      "y": 1568.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.173684,
+      "x": 720.0,
+      "y": 1505.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.189474,
+      "x": 720.0,
+      "y": 1442.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.205263,
+      "x": 720.0,
+      "y": 1378.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.221053,
+      "x": 720.0,
+      "y": 1315.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.236842,
+      "x": 720.0,
+      "y": 1252.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.252632,
+      "x": 720.0,
+      "y": 1189.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.268421,
+      "x": 720.0,
+      "y": 1126.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.284211,
+      "x": 720.0,
+      "y": 1063.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.3,
+      "x": 720.0,
+      "y": 1000.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.7,
+      "x": 720.0,
+      "y": 2160.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.715789,
+      "x": 720.0,
+      "y": 2096.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.731579,
+      "x": 720.0,
+      "y": 2033.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.747368,
+      "x": 720.0,
+      "y": 1970.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.763158,
+      "x": 720.0,
+      "y": 1907.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.778947,
+      "x": 720.0,
+      "y": 1844.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.794737,
+      "x": 720.0,
+      "y": 1781.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.810526,
+      "x": 720.0,
+      "y": 1717.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.826316,
+      "x": 720.0,
+      "y": 1654.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.842105,
+      "x": 720.0,
+      "y": 1591.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.857895,
+      "x": 720.0,
+      "y": 1528.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.873684,
+      "x": 720.0,
+      "y": 1465.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.889474,
+      "x": 720.0,
+      "y": 1402.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.905263,
+      "x": 720.0,
+      "y": 1338.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.921053,
+      "x": 720.0,
+      "y": 1275.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.936842,
+      "x": 720.0,
+      "y": 1212.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.952632,
+      "x": 720.0,
+      "y": 1149.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.968421,
+      "x": 720.0,
+      "y": 1086.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.984211,
+      "x": 720.0,
+      "y": 1023.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 2.0,
+      "x": 720.0,
+      "y": 960.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 2.4,
+      "x": 720.0,
+      "y": 2120.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.415789,
+      "x": 720.0,
+      "y": 2056.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.431579,
+      "x": 720.0,
+      "y": 1993.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.447368,
+      "x": 720.0,
+      "y": 1930.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.463158,
+      "x": 720.0,
+      "y": 1867.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.478947,
+      "x": 720.0,
+      "y": 1804.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.494737,
+      "x": 720.0,
+      "y": 1741.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.510526,
+      "x": 720.0,
+      "y": 1677.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.526316,
+      "x": 720.0,
+      "y": 1614.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.542105,
+      "x": 720.0,
+      "y": 1551.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.557895,
+      "x": 720.0,
+      "y": 1488.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.573684,
+      "x": 720.0,
+      "y": 1425.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.589474,
+      "x": 720.0,
+      "y": 1362.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.605263,
+      "x": 720.0,
+      "y": 1298.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.621053,
+      "x": 720.0,
+      "y": 1235.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.636842,
+      "x": 720.0,
+      "y": 1172.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.652632,
+      "x": 720.0,
+      "y": 1109.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.668421,
+      "x": 720.0,
+      "y": 1046.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.684211,
+      "x": 720.0,
+      "y": 983.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 2.7,
+      "x": 720.0,
+      "y": 920.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.1,
+      "x": 720.0,
+      "y": 2200.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.115789,
+      "x": 720.0,
+      "y": 2136.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.131579,
+      "x": 720.0,
+      "y": 2073.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.147368,
+      "x": 720.0,
+      "y": 2010.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.163158,
+      "x": 720.0,
+      "y": 1947.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.178947,
+      "x": 720.0,
+      "y": 1884.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.194737,
+      "x": 720.0,
+      "y": 1821.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.210526,
+      "x": 720.0,
+      "y": 1757.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.226316,
+      "x": 720.0,
+      "y": 1694.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.242105,
+      "x": 720.0,
+      "y": 1631.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.257895,
+      "x": 720.0,
+      "y": 1568.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.273684,
+      "x": 720.0,
+      "y": 1505.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.289474,
+      "x": 720.0,
+      "y": 1442.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.305263,
+      "x": 720.0,
+      "y": 1378.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.321053,
+      "x": 720.0,
+      "y": 1315.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.336842,
+      "x": 720.0,
+      "y": 1252.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.352632,
+      "x": 720.0,
+      "y": 1189.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.368421,
+      "x": 720.0,
+      "y": 1126.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.384211,
+      "x": 720.0,
+      "y": 1063.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.4,
+      "x": 720.0,
+      "y": 1000.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.8,
+      "x": 720.0,
+      "y": 2160.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.815789,
+      "x": 720.0,
+      "y": 2096.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.831579,
+      "x": 720.0,
+      "y": 2033.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.847368,
+      "x": 720.0,
+      "y": 1970.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.863158,
+      "x": 720.0,
+      "y": 1907.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.878947,
+      "x": 720.0,
+      "y": 1844.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.894737,
+      "x": 720.0,
+      "y": 1781.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.910526,
+      "x": 720.0,
+      "y": 1717.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.926316,
+      "x": 720.0,
+      "y": 1654.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.942105,
+      "x": 720.0,
+      "y": 1591.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.957895,
+      "x": 720.0,
+      "y": 1528.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.973684,
+      "x": 720.0,
+      "y": 1465.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.989474,
+      "x": 720.0,
+      "y": 1402.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.005263,
+      "x": 720.0,
+      "y": 1338.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.021053,
+      "x": 720.0,
+      "y": 1275.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.036842,
+      "x": 720.0,
+      "y": 1212.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.052632,
+      "x": 720.0,
+      "y": 1149.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.068421,
+      "x": 720.0,
+      "y": 1086.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.084211,
+      "x": 720.0,
+      "y": 1023.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 4.1,
+      "x": 720.0,
+      "y": 960.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 4.5,
+      "x": 720.0,
+      "y": 2120.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.515789,
+      "x": 720.0,
+      "y": 2056.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.531579,
+      "x": 720.0,
+      "y": 1993.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.547368,
+      "x": 720.0,
+      "y": 1930.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.563158,
+      "x": 720.0,
+      "y": 1867.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.578947,
+      "x": 720.0,
+      "y": 1804.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.594737,
+      "x": 720.0,
+      "y": 1741.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.610526,
+      "x": 720.0,
+      "y": 1677.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.626316,
+      "x": 720.0,
+      "y": 1614.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.642105,
+      "x": 720.0,
+      "y": 1551.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.657895,
+      "x": 720.0,
+      "y": 1488.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.673684,
+      "x": 720.0,
+      "y": 1425.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.689474,
+      "x": 720.0,
+      "y": 1362.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.705263,
+      "x": 720.0,
+      "y": 1298.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.721053,
+      "x": 720.0,
+      "y": 1235.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.736842,
+      "x": 720.0,
+      "y": 1172.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.752632,
+      "x": 720.0,
+      "y": 1109.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.768421,
+      "x": 720.0,
+      "y": 1046.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.784211,
+      "x": 720.0,
+      "y": 983.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 4.8,
+      "x": 720.0,
+      "y": 920.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 5.2,
+      "x": 720.0,
+      "y": 2200.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.215789,
+      "x": 720.0,
+      "y": 2136.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.231579,
+      "x": 720.0,
+      "y": 2073.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.247368,
+      "x": 720.0,
+      "y": 2010.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.263158,
+      "x": 720.0,
+      "y": 1947.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.278947,
+      "x": 720.0,
+      "y": 1884.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.294737,
+      "x": 720.0,
+      "y": 1821.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.310526,
+      "x": 720.0,
+      "y": 1757.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.326316,
+      "x": 720.0,
+      "y": 1694.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.342105,
+      "x": 720.0,
+      "y": 1631.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.357895,
+      "x": 720.0,
+      "y": 1568.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.373684,
+      "x": 720.0,
+      "y": 1505.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.389474,
+      "x": 720.0,
+      "y": 1442.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.405263,
+      "x": 720.0,
+      "y": 1378.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.421053,
+      "x": 720.0,
+      "y": 1315.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.436842,
+      "x": 720.0,
+      "y": 1252.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.452632,
+      "x": 720.0,
+      "y": 1189.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.468421,
+      "x": 720.0,
+      "y": 1126.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.484211,
+      "x": 720.0,
+      "y": 1063.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 5.5,
+      "x": 720.0,
+      "y": 1000.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 5.9,
+      "x": 720.0,
+      "y": 2160.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.915789,
+      "x": 720.0,
+      "y": 2096.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.931579,
+      "x": 720.0,
+      "y": 2033.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.947368,
+      "x": 720.0,
+      "y": 1970.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.963158,
+      "x": 720.0,
+      "y": 1907.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.978947,
+      "x": 720.0,
+      "y": 1844.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.994737,
+      "x": 720.0,
+      "y": 1781.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.010526,
+      "x": 720.0,
+      "y": 1717.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.026316,
+      "x": 720.0,
+      "y": 1654.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.042105,
+      "x": 720.0,
+      "y": 1591.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.057895,
+      "x": 720.0,
+      "y": 1528.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.073684,
+      "x": 720.0,
+      "y": 1465.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.089474,
+      "x": 720.0,
+      "y": 1402.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.105263,
+      "x": 720.0,
+      "y": 1338.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.121053,
+      "x": 720.0,
+      "y": 1275.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.136842,
+      "x": 720.0,
+      "y": 1212.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.152632,
+      "x": 720.0,
+      "y": 1149.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.168421,
+      "x": 720.0,
+      "y": 1086.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.184211,
+      "x": 720.0,
+      "y": 1023.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 6.2,
+      "x": 720.0,
+      "y": 960.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 6.6,
+      "x": 720.0,
+      "y": 2120.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.615789,
+      "x": 720.0,
+      "y": 2056.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.631579,
+      "x": 720.0,
+      "y": 1993.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.647368,
+      "x": 720.0,
+      "y": 1930.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.663158,
+      "x": 720.0,
+      "y": 1867.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.678947,
+      "x": 720.0,
+      "y": 1804.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.694737,
+      "x": 720.0,
+      "y": 1741.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.710526,
+      "x": 720.0,
+      "y": 1677.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.726316,
+      "x": 720.0,
+      "y": 1614.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.742105,
+      "x": 720.0,
+      "y": 1551.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.757895,
+      "x": 720.0,
+      "y": 1488.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.773684,
+      "x": 720.0,
+      "y": 1425.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.789474,
+      "x": 720.0,
+      "y": 1362.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.805263,
+      "x": 720.0,
+      "y": 1298.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.821053,
+      "x": 720.0,
+      "y": 1235.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.836842,
+      "x": 720.0,
+      "y": 1172.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.852632,
+      "x": 720.0,
+      "y": 1109.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.868421,
+      "x": 720.0,
+      "y": 1046.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.884211,
+      "x": 720.0,
+      "y": 983.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 6.9,
+      "x": 720.0,
+      "y": 920.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 7.3,
+      "x": 720.0,
+      "y": 2200.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.315789,
+      "x": 720.0,
+      "y": 2136.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.331579,
+      "x": 720.0,
+      "y": 2073.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.347368,
+      "x": 720.0,
+      "y": 2010.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.363158,
+      "x": 720.0,
+      "y": 1947.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.378947,
+      "x": 720.0,
+      "y": 1884.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.394737,
+      "x": 720.0,
+      "y": 1821.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.410526,
+      "x": 720.0,
+      "y": 1757.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.426316,
+      "x": 720.0,
+      "y": 1694.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.442105,
+      "x": 720.0,
+      "y": 1631.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.457895,
+      "x": 720.0,
+      "y": 1568.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.473684,
+      "x": 720.0,
+      "y": 1505.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.489474,
+      "x": 720.0,
+      "y": 1442.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.505263,
+      "x": 720.0,
+      "y": 1378.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.521053,
+      "x": 720.0,
+      "y": 1315.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.536842,
+      "x": 720.0,
+      "y": 1252.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.552632,
+      "x": 720.0,
+      "y": 1189.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.568421,
+      "x": 720.0,
+      "y": 1126.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.584211,
+      "x": 720.0,
+      "y": 1063.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 7.6,
+      "x": 720.0,
+      "y": 1000.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 8.0,
+      "x": 720.0,
+      "y": 2160.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.015789,
+      "x": 720.0,
+      "y": 2096.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.031579,
+      "x": 720.0,
+      "y": 2033.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.047368,
+      "x": 720.0,
+      "y": 1970.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.063158,
+      "x": 720.0,
+      "y": 1907.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.078947,
+      "x": 720.0,
+      "y": 1844.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.094737,
+      "x": 720.0,
+      "y": 1781.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.110526,
+      "x": 720.0,
+      "y": 1717.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.126316,
+      "x": 720.0,
+      "y": 1654.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.142105,
+      "x": 720.0,
+      "y": 1591.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.157895,
+      "x": 720.0,
+      "y": 1528.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.173684,
+      "x": 720.0,
+      "y": 1465.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.189474,
+      "x": 720.0,
+      "y": 1402.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.205263,
+      "x": 720.0,
+      "y": 1338.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.221053,
+      "x": 720.0,
+      "y": 1275.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.236842,
+      "x": 720.0,
+      "y": 1212.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.252632,
+      "x": 720.0,
+      "y": 1149.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.268421,
+      "x": 720.0,
+      "y": 1086.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.284211,
+      "x": 720.0,
+      "y": 1023.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 8.3,
+      "x": 720.0,
+      "y": 960.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 8.7,
+      "x": 720.0,
+      "y": 2120.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.715789,
+      "x": 720.0,
+      "y": 2056.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.731579,
+      "x": 720.0,
+      "y": 1993.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.747368,
+      "x": 720.0,
+      "y": 1930.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.763158,
+      "x": 720.0,
+      "y": 1867.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.778947,
+      "x": 720.0,
+      "y": 1804.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.794737,
+      "x": 720.0,
+      "y": 1741.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.810526,
+      "x": 720.0,
+      "y": 1677.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.826316,
+      "x": 720.0,
+      "y": 1614.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.842105,
+      "x": 720.0,
+      "y": 1551.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.857895,
+      "x": 720.0,
+      "y": 1488.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.873684,
+      "x": 720.0,
+      "y": 1425.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.889474,
+      "x": 720.0,
+      "y": 1362.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.905263,
+      "x": 720.0,
+      "y": 1298.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.921053,
+      "x": 720.0,
+      "y": 1235.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.936842,
+      "x": 720.0,
+      "y": 1172.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.952632,
+      "x": 720.0,
+      "y": 1109.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.968421,
+      "x": 720.0,
+      "y": 1046.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.984211,
+      "x": 720.0,
+      "y": 983.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 9.0,
+      "x": 720.0,
+      "y": 920.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 9.4,
+      "x": 720.0,
+      "y": 2200.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.415789,
+      "x": 720.0,
+      "y": 2136.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.431579,
+      "x": 720.0,
+      "y": 2073.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.447368,
+      "x": 720.0,
+      "y": 2010.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.463158,
+      "x": 720.0,
+      "y": 1947.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.478947,
+      "x": 720.0,
+      "y": 1884.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.494737,
+      "x": 720.0,
+      "y": 1821.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.510526,
+      "x": 720.0,
+      "y": 1757.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.526316,
+      "x": 720.0,
+      "y": 1694.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.542105,
+      "x": 720.0,
+      "y": 1631.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.557895,
+      "x": 720.0,
+      "y": 1568.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.573684,
+      "x": 720.0,
+      "y": 1505.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.589474,
+      "x": 720.0,
+      "y": 1442.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.605263,
+      "x": 720.0,
+      "y": 1378.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.621053,
+      "x": 720.0,
+      "y": 1315.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.636842,
+      "x": 720.0,
+      "y": 1252.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.652632,
+      "x": 720.0,
+      "y": 1189.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.668421,
+      "x": 720.0,
+      "y": 1126.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.684211,
+      "x": 720.0,
+      "y": 1063.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 9.7,
+      "x": 720.0,
+      "y": 1000.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 10.1,
+      "x": 720.0,
+      "y": 2160.0,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.115789,
+      "x": 720.0,
+      "y": 2096.842105,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.131579,
+      "x": 720.0,
+      "y": 2033.684211,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.147368,
+      "x": 720.0,
+      "y": 1970.526316,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.163158,
+      "x": 720.0,
+      "y": 1907.368421,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.178947,
+      "x": 720.0,
+      "y": 1844.210526,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.194737,
+      "x": 720.0,
+      "y": 1781.052632,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.210526,
+      "x": 720.0,
+      "y": 1717.894737,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.226316,
+      "x": 720.0,
+      "y": 1654.736842,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.242105,
+      "x": 720.0,
+      "y": 1591.578947,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.257895,
+      "x": 720.0,
+      "y": 1528.421053,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.273684,
+      "x": 720.0,
+      "y": 1465.263158,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.289474,
+      "x": 720.0,
+      "y": 1402.105263,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.305263,
+      "x": 720.0,
+      "y": 1338.947368,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.321053,
+      "x": 720.0,
+      "y": 1275.789474,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.336842,
+      "x": 720.0,
+      "y": 1212.631579,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.352632,
+      "x": 720.0,
+      "y": 1149.473684,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.368421,
+      "x": 720.0,
+      "y": 1086.315789,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.384211,
+      "x": 720.0,
+      "y": 1023.157895,
+      "pressure": 1.0,
+      "major": 0.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 10.4,
+      "x": 720.0,
+      "y": 960.0,
+      "pressure": 1.0,
+      "major": 0.0
+    }
+  ],
+  "expected": {
+    "classification": "AUTOMATION",
+    "classificationReason": "SCORE_AUTOMATION",
+    "gestureCount": 14,
+    "gestureTypes": {
+      "SWIPE": 14
+    },
+    "signals": {
+      "timing": {
+        "availability": "AVAILABLE",
+        "value": 1.0
+      },
+      "repetition": {
+        "availability": "AVAILABLE",
+        "value": 1.0
+      },
+      "trajectory": {
+        "availability": "AVAILABLE",
+        "value": 0.9
+      },
+      "coordinate": {
+        "availability": "AVAILABLE",
+        "value": 0.854
+      },
+      "environment": {
+        "availability": "UNAVAILABLE"
+      }
+    },
+    "automationScore": 0.956,
+    "confidence": 0.637
+  }
+}

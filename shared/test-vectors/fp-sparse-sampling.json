@@ -1,0 +1,603 @@
+{
+  "name": "fp-sparse-sampling",
+  "specVersion": 1,
+  "description": "Human swipes delivered as only 3 samples each, as happens when Android coalesces MOVE events under load. Trajectory features must become UNAVAILABLE rather than reading the sparse path as a scripted line.",
+  "category": "false-positive-guard",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 449.143841,
+      "y": 1854.564656,
+      "pressure": 0.310261,
+      "major": 9.058489
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.137161,
+      "x": 709.484595,
+      "y": 1953.914625,
+      "pressure": 0.600489,
+      "major": 9.030276
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.274321,
+      "x": 923.279156,
+      "y": 2156.401865,
+      "pressure": 0.339116,
+      "major": 14.904828
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.657527,
+      "x": 533.765318,
+      "y": 2143.731852,
+      "pressure": 0.297274,
+      "major": 14.710924
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.755282,
+      "x": 1014.394596,
+      "y": 1875.363897,
+      "pressure": 0.595328,
+      "major": 13.575904
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.853036,
+      "x": 1379.222873,
+      "y": 1470.305747,
+      "pressure": 0.266424,
+      "major": 9.847279
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 2.060655,
+      "x": 257.111448,
+      "y": 1692.95896,
+      "pressure": 0.339626,
+      "major": 14.701455
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.144123,
+      "x": 233.948053,
+      "y": 1196.430642,
+      "pressure": 0.572924,
+      "major": 9.84709
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 2.227592,
+      "x": 325.516891,
+      "y": 708.073999,
+      "pressure": 0.268492,
+      "major": 10.44742
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 2.826778,
+      "x": 400.027165,
+      "y": 2407.236617,
+      "pressure": 0.283874,
+      "major": 10.832914
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.948746,
+      "x": 255.14125,
+      "y": 2135.158146,
+      "pressure": 0.637729,
+      "major": 13.442126
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.070713,
+      "x": 41.100833,
+      "y": 1915.492634,
+      "pressure": 0.32374,
+      "major": 14.643233
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.514278,
+      "x": 671.332577,
+      "y": 1704.635138,
+      "pressure": 0.325163,
+      "major": 12.698697
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.665935,
+      "x": 863.414585,
+      "y": 1951.396042,
+      "pressure": 0.614431,
+      "major": 11.233058
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.817592,
+      "x": 1118.917029,
+      "y": 2087.923759,
+      "pressure": 0.30426,
+      "major": 11.065098
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 4.224002,
+      "x": 902.558155,
+      "y": 568.104061,
+      "pressure": 0.331042,
+      "major": 14.87283
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.382602,
+      "x": 480.224145,
+      "y": 909.579399,
+      "pressure": 0.638502,
+      "major": 13.137977
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 4.541202,
+      "x": 213.933971,
+      "y": 1389.281037,
+      "pressure": 0.328548,
+      "major": 13.326665
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 4.822728,
+      "x": 735.921773,
+      "y": 1069.722762,
+      "pressure": 0.330783,
+      "major": 11.162248
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.018631,
+      "x": 1076.234233,
+      "y": 913.599736,
+      "pressure": 0.648599,
+      "major": 13.120106
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 5.214534,
+      "x": 1358.734557,
+      "y": 701.506559,
+      "pressure": 0.297425,
+      "major": 9.369002
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 5.397688,
+      "x": 330.666957,
+      "y": 1787.532379,
+      "pressure": 0.269615,
+      "major": 13.241694
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.586894,
+      "x": 220.179534,
+      "y": 1579.787735,
+      "pressure": 0.599525,
+      "major": 14.94087
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 5.7761,
+      "x": 41.593942,
+      "y": 1417.568646,
+      "pressure": 0.319335,
+      "major": 11.817398
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 5.902548,
+      "x": 989.355425,
+      "y": 2455.973379,
+      "pressure": 0.271104,
+      "major": 11.009952
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 5.997306,
+      "x": 752.176485,
+      "y": 2203.280659,
+      "pressure": 0.63364,
+      "major": 13.695961
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 6.092065,
+      "x": 477.951837,
+      "y": 2029.191234,
+      "pressure": 0.30979,
+      "major": 12.09479
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 6.554368,
+      "x": 236.204389,
+      "y": 2178.39362,
+      "pressure": 0.303128,
+      "major": 10.206957
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 6.755087,
+      "x": 194.31856,
+      "y": 2445.310396,
+      "pressure": 0.593299,
+      "major": 13.322069
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 6.955806,
+      "x": 37.607831,
+      "y": 2681.508884,
+      "pressure": 0.316442,
+      "major": 9.831771
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 7.536996,
+      "x": 853.649766,
+      "y": 527.748452,
+      "pressure": 0.344592,
+      "major": 11.966871
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 7.691001,
+      "x": 1103.05645,
+      "y": 663.723379,
+      "pressure": 0.590592,
+      "major": 9.792875
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 7.845007,
+      "x": 1398.813628,
+      "y": 731.272813,
+      "pressure": 0.264746,
+      "major": 10.230297
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 8.165636,
+      "x": 1001.038325,
+      "y": 1580.939838,
+      "pressure": 0.341986,
+      "major": 10.997806
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 8.351907,
+      "x": 915.27537,
+      "y": 1380.583397,
+      "pressure": 0.609755,
+      "major": 14.279089
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 8.538178,
+      "x": 771.116369,
+      "y": 1208.759936,
+      "pressure": 0.294238,
+      "major": 12.928777
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 9.092536,
+      "x": 1090.622613,
+      "y": 2438.478652,
+      "pressure": 0.293424,
+      "major": 11.993298
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.203618,
+      "x": 1298.104474,
+      "y": 2740.95411,
+      "pressure": 0.608915,
+      "major": 14.638129
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 9.3147,
+      "x": 1396.995776,
+      "y": 3083.151038,
+      "pressure": 0.331881,
+      "major": 13.726779
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 9.551396,
+      "x": 657.607878,
+      "y": 2461.033078,
+      "pressure": 0.250213,
+      "major": 14.128453
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 9.686738,
+      "x": 778.153717,
+      "y": 2232.035294,
+      "pressure": 0.627577,
+      "major": 11.378393
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 9.822081,
+      "x": 952.652954,
+      "y": 2056.038871,
+      "pressure": 0.304858,
+      "major": 10.301276
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 10.061187,
+      "x": 272.822462,
+      "y": 1631.271271,
+      "pressure": 0.328937,
+      "major": 11.32126
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.160385,
+      "x": 120.906367,
+      "y": 1869.781566,
+      "pressure": 0.614267,
+      "major": 9.381611
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 10.259582,
+      "x": 38.500981,
+      "y": 2168.940553,
+      "pressure": 0.252132,
+      "major": 13.915086
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 10.682379,
+      "x": 484.431783,
+      "y": 2078.122066,
+      "pressure": 0.322145,
+      "major": 14.8254
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 10.772434,
+      "x": 699.669973,
+      "y": 2420.035956,
+      "pressure": 0.598153,
+      "major": 14.405114
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 10.862489,
+      "x": 837.255003,
+      "y": 2810.814719,
+      "pressure": 0.319578,
+      "major": 9.208053
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 11.272287,
+      "x": 1128.322459,
+      "y": 1010.884266,
+      "pressure": 0.312009,
+      "major": 14.662254
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 11.439414,
+      "x": 1048.203847,
+      "y": 536.843497,
+      "pressure": 0.589889,
+      "major": 14.235667
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 11.606542,
+      "x": 1084.807694,
+      "y": 65.857753,
+      "pressure": 0.283362,
+      "major": 12.800834
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 12.099149,
+      "x": 244.942137,
+      "y": 1190.282995,
+      "pressure": 0.286915,
+      "major": 9.286464
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 12.312456,
+      "x": 506.368806,
+      "y": 1370.955425,
+      "pressure": 0.614988,
+      "major": 13.803644
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 12.525763,
+      "x": 822.898671,
+      "y": 1482.316026,
+      "pressure": 0.272713,
+      "major": 12.643639
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 12.943697,
+      "x": 800.28384,
+      "y": 1918.767749,
+      "pressure": 0.321162,
+      "major": 14.045447
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 13.037279,
+      "x": 456.965444,
+      "y": 2146.77161,
+      "pressure": 0.565791,
+      "major": 14.435477
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 13.130861,
+      "x": 214.663889,
+      "y": 2480.482275,
+      "pressure": 0.30608,
+      "major": 14.105999
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 13.755034,
+      "x": 249.153755,
+      "y": 1293.675246,
+      "pressure": 0.259053,
+      "major": 14.419257
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 13.926293,
+      "x": 472.169388,
+      "y": 1404.657635,
+      "pressure": 0.554699,
+      "major": 11.645652
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 14.097552,
+      "x": 728.697026,
+      "y": 1463.632283,
+      "pressure": 0.320389,
+      "major": 13.247108
+    }
+  ],
+  "expected": {
+    "classification": "HUMAN",
+    "classificationReason": "SCORE_HUMAN",
+    "gestureCount": 20,
+    "gestureTypes": {
+      "SWIPE": 20
+    },
+    "signals": {
+      "timing": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.3
+        }
+      },
+      "repetition": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.15
+        }
+      },
+      "trajectory": {
+        "availability": "UNAVAILABLE"
+      },
+      "coordinate": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.15
+        }
+      },
+      "environment": {
+        "availability": "AVAILABLE",
+        "value": {
+          "min": 0.0,
+          "max": 0.15
+        }
+      }
+    },
+    "notAutomation": true,
+    "automationScore": {
+      "min": 0.0,
+      "max": 0.204
+    },
+    "confidence": {
+      "min": 0.0,
+      "max": 1.0
+    }
+  }
+}

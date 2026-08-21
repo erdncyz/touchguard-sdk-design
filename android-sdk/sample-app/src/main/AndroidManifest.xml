@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The sample app declares no permissions either. Everything on the dashboard is computed from
+    touch events the app already receives, which is the point being demonstrated: no INTERNET, no
+    READ_PHONE_STATE, no location. It works entirely offline.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:name=".SampleApplication"
+        android:label="TouchGuard Sample"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.TouchGuardSample">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

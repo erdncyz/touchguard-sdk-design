@@ -1,0 +1,310 @@
+# TouchGuard on iOS — integration guide
+
+iOS 14+, Swift 6 language mode, Swift Package Manager. No third-party dependency, and **no private
+API** — the touch observer is a documented `UIGestureRecognizer`, not a `sendEvent` swizzle.
+
+```swift
+// Package.swift
+dependencies: [
+    .package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
+],
+targets: [
+    .target(name: "MyApp", dependencies: [
+        .product(name: "TouchGuard", package: "touchguard")
+    ])
+]
+```
+
+In Xcode: **File ▸ Add Package Dependencies…**, paste the URL, add the `TouchGuard` product. Two
+products exist: `TouchGuard` is what an app links; `TouchGuardCore` is the pure engine with no UIKit
+dependency, useful on its own for replaying recorded gestures or calibrating offline.
+
+## Three lines of integration
+
+```swift
+import TouchGuard
+
+@main
+struct MyApp: App {
+    init() {
+        TouchGuard.shared.initialize()   // idempotent; call from the main thread at launch
+        TouchGuard.shared.start()
+    }
+    var body: some Scene { WindowGroup { RootView() } }
+}
+```
+
+UIKit lifecycle instead:
+
+```swift
+func application(_ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    TouchGuard.shared.initialize()
+    TouchGuard.shared.start()
+    return true
+}
+```
+
+That is everything. **No `UIApplication` subclass, no `@main` change, no view modifier, no gesture to
+forward, no `Info.plist` entry, no usage-description string** — the SDK requests no permission and
+touches no permission-gated API.
+
+Then, wherever a decision is made:
+
+```swift
+switch TouchGuard.shared.getClassification() {
+case .human:      proceed()
+case .automation: raiseRiskScore()   // never the sole authority
+case .unknown:    proceed()          // unknown is not guilt
+}
+```
+
+**Treat `.unknown` as "no evidence", never as suspicion.** A short session, a device that reports no
+pressure, or a VoiceOver user will legitimately produce it. Blocking on `.unknown` turns this SDK
+into a false-positive generator, which is precisely what the design exists to avoid.
+
+## How touches are observed, and why it is safe
+
+A `UIGestureRecognizer` subclass is attached to each of the app's windows. It is passive in a
+specific, testable sense: **it never assigns `state`**, so it never recognizes and never fails,
+therefore it never sends an action, never cancels touches in a view, and never enters the exclusion
+relationships that make recognizers interfere with one another. `cancelsTouchesInView` is false and
+both `delaysTouches*` flags are off. Your own gestures behave exactly as they did before.
+
+The alternatives were rejected deliberately. Swizzling `UIWindow.sendEvent(_:)` is what many SDKs
+do; it is a runtime modification of a UIKit class that every other SDK in the process may also be
+modifying, with no defined ordering, and a crash in event delivery would be attributable to us.
+Subclassing `UIApplication` would force the host to change its `@main`. Windows are held weakly, so
+a dismissed window still deallocates.
+
+## The API
+
+| Call | What it does |
+|---|---|
+| `initialize(_ config: TouchGuardConfig = .init())` | idempotent; one keychain read. Main thread, at launch |
+| `start()` / `stop()` | begin/end observation. `stop()` clears the in-memory history |
+| `setUserId("usr_f298ab029")` | attaches your opaque id; rotates the session if the user changed |
+| `clearUser()` | logout: `userId = nil`, new session, history dropped |
+| `resetSession()` | new `sessionId`, history cleared, `installationId` preserved |
+| `setContext(.payment)` | labels what the user is doing. Reported; never changes the verdict |
+| `getClassification()` | `.human` / `.automation` / `.unknown` |
+| `getResult()` | the verdict plus score, confidence, gesture count and identities |
+| `evaluateAction("PAYMENT_CONFIRM")` | evaluates **synchronously**, so the answer describes the tap being decided rather than one from 250 ms ago. Measured at 0.19 ms release / 4.45 ms debug |
+| `classificationUpdates` | `AsyncStream<TouchClassification>`, starting with the current value |
+| `installationId()` / `sessionId()` | for correlating with your own logs |
+| `debugSnapshot()` | every signal, sub-feature and weight — only when `debugLogging` is true |
+| `setTransport(_:)` | your network layer, if you want reports sent |
+
+```swift
+Task {
+    for await verdict in TouchGuard.shared.classificationUpdates {
+        await MainActor.run { badge.isHidden = (verdict != .automation) }
+    }
+}
+```
+
+Analysis runs on a serial `.utility` queue: it must not compete with the frames the host is
+rendering, and serial ordering means two overlapping gesture completions cannot deliver a stale
+verdict after a fresh one.
+
+### `userId` is yours, and it must be opaque
+
+Pass something meaningless outside your own systems — `"usr_f298ab029"`, not an email address, phone
+number or name. It is kept in memory only, never persisted, and never derived: the SDK has no way to
+read an account identifier and does not try.
+
+Take it from your login state, and hook the place that state is *written* rather than the screens
+that read it — usually one property setter or one store — so login and logout stay in step with a
+single call site:
+
+```swift
+if let account = session.currentAccount {
+    TouchGuard.shared.setUserId("acct_\(account.numericId)")   // opaque key, nothing else
+} else {
+    TouchGuard.shared.clearUser()          // not logged in is a real state, not a gap to fill
+}
+```
+
+Two traps live here. A logged-in user model is usually the one type in the app that carries the
+e-mail, the display name *and* the access token, all a few characters from the field you want — pick
+the opaque numeric key deliberately. And `clearUser()` on logout is not cosmetic: it starts a new
+session, so the next person on a shared handset does not inherit the previous one's gesture history
+(§82). Anonymous reporting is fully supported — the backend creates no user row for it.
+
+### What is persisted
+
+One random UUID, the `installationId`, in the keychain under service `com.touchguard.identity`:
+
+- `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` — readable in the background after the first
+  unlock, and never migrated to a new device by a backup restore.
+- `kSecAttrSynchronizable: false` — explicitly out of iCloud Keychain, so an installation id cannot
+  become a cross-device identifier by accident.
+- No keychain sharing group, so no other app can read it.
+
+It is not derived from any hardware value: not `identifierForVendor`, not the advertising identifier,
+not the serial, not the MAC address. Deleting the app loses it and a reinstall is a new installation.
+That is intended, not a limitation to work around.
+
+## Configuration
+
+Thresholds are configuration, never constants in code. Defaults are the calibrated values from
+[`shared/detection-spec.md`](../shared/detection-spec.md); change them only with the false-positive
+suite in front of you.
+
+```swift
+var config = TouchGuardConfig()
+config.detection.minimumGestures = 10        // never decide on one touch
+config.detection.automationThreshold = 0.75
+config.detection.minimumConfidence = 0.60
+config.detection.maxGestureHistory = 100     // the RAM bound and the privacy bound
+config.privacyMode = .strict                 // production default
+config.sessionTimeoutMinutes = 30
+config.enableRemoteReporting = false         // opt-in; no default endpoint
+config.analysisMinIntervalMillis = 250
+TouchGuard.shared.initialize(config)
+```
+
+Out-of-range values are clamped to the default rather than trapping, and each substitution is
+recorded in `debugSnapshot()?.configViolations`. Calling `initialize` again with a new config applies
+it without losing the installation id or the current session.
+
+No threshold change can make `.automation` reachable from a single signal: two independent signals
+must each exceed 0.70 first, and that gate is not configurable away.
+
+## Privacy modes
+
+`.strict` (default) transmits the verdict, score, confidence, gesture count and the device
+whitelist. `.balanced` adds the five signal values and gesture-type counts — irreversible aggregates
+("trajectory = 0.31" reconstructs nothing), but behavioral, so opt-in.
+
+Neither mode transmits or writes to disk a coordinate, a pressure reading, a timestamp series or a
+gesture path. `TelemetryPayload` has no field capable of expressing them.
+
+## Sending reports
+
+No bundled networking, no endpoint compiled in. An SDK shipping its own authenticated transport must
+ship a credential, and a credential in an app bundle is a credential an attacker has (§95). Inject
+the networking you already have:
+
+```swift
+struct MyTransport: TelemetryTransport {
+    func send(_ payload: TelemetryPayload) async -> Bool {
+        await MyAPI.post(payload)   // your auth, your retry policy
+    }
+}
+TouchGuard.shared.setTransport(MyTransport())
+```
+
+Implementations must not block and must not throw; any failure is treated as "not reported". See
+[`docs/backend.md`](backend.md) for the reference receiver.
+
+## Accessibility
+
+VoiceOver, Switch Control and AssistiveTouch produce synthetic-looking events on behalf of a real
+person. When one is active, TouchGuard requires 3× more gestures and dampens confidence, so those
+sessions resolve to `.unknown` rather than to an accusation. `TouchGuardResult.accessibilityActive`
+reports it. **Do not treat that flag as risk.**
+
+## Debugging an unexpected verdict
+
+```swift
+var config = TouchGuardConfig()
+config.debugLogging = true
+TouchGuard.shared.initialize(config)
+
+guard let s = TouchGuard.shared.debugSnapshot() else { return }
+print("raw \(s.rawScore) → gated \(s.result.automationScore)")
+for (name, signal) in s.signals { print("\(name) = \(signal.value as Any) (\(signal.availability))") }
+```
+
+`rawScore` is the fused score *before* the corroboration gate; `result.automationScore` is after. A
+large gap means one signal fired alone and the gate correctly refused to escalate it.
+`debugSnapshot()` returns `nil` unless `debugLogging` is on.
+
+`ios-sdk/ExampleApp` is a SwiftUI dashboard showing all of it live — verdict, score, confidence,
+each signal with its availability, gesture-type counts — and is the fastest way to see how your own
+gestures score.
+
+## Testing on a real device, against the local backend
+
+The engine is fully verified on a laptop (below), but the *collector* is not: a real handset is the
+only place where actual finger pressure, contact area, refresh rate and touch cadence exist. This is
+the loop for that.
+
+**1. Add the package.** In Xcode, *File → Add Package Dependencies… → Add Local…* and pick
+`ios-sdk/`, then add both `TouchGuard` and `TouchGuardCore` to the app target. In `project.pbxproj`
+that is an `XCLocalSwiftPackageReference` with a `relativePath`, two
+`XCSwiftPackageProductDependency` entries pointing at it, and two `PBXBuildFile`s in the Frameworks
+phase. `xcodebuild -list` prints `TouchGuard: … @ local` once it resolved.
+
+**2. Publish the backend on the LAN.** `docker-compose.yml` binds the API to `127.0.0.1`, so a phone
+cannot reach it. The overlay changes only that:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.device.yml up -d --build api
+ipconfig getifaddr en0        # the address to put in the app
+```
+
+Bring it down (`docker compose down`) when the test is over — while it is up, everything on that
+network can reach an API that speaks plain HTTP and serves `/ui`.
+
+**3. Give the host app a signed transport.** The SDK has none, by design (§95). A debug-only one in
+the host app is ~60 lines: serialize the payload to the shape in
+`shared/schemas/telemetry.schema.json`, then
+
+```swift
+let signing = "\(timestampMillis).\(nonce).\(sha256Hex(body))"
+let signature = hmacSHA256Hex(key: ingestKey, message: signing)   // CryptoKit
+// headers: X-TG-Installation, X-TG-Timestamp, X-TG-Nonce, X-TG-Signature
+```
+
+The body is bound in **by hash**, so the bytes signed are the bytes sent — sign the `Data` you are
+about to POST, never a re-serialization of the same object.
+
+Three things bite here:
+
+- **Rate limits.** The SDK re-analyses every `analysisMinIntervalMillis` (250 ms by default) and
+  reports each time. The backend allows 60 requests per minute per installation. Throttle in the
+  transport — a report every 5 s is plenty, and a console row every 250 ms is unreadable anyway.
+- **ATS.** A plain-HTTP LAN address needs `NSAllowsArbitraryLoads` (or a
+  `NSExceptionDomains` entry for that address) in the host app's `Info.plist`. Debug builds only.
+- **Keep it behind `#if DEBUG`.** Including the ingest key: a release build should contain no
+  TouchGuard endpoint and no credential. In production the transport gets a per-installation key
+  from the host app's own authenticated backend at runtime.
+
+**4. Watch it.** `open http://<mac-ip>:8000/ui`, connect with the operator key, and the installation
+appears with its device row, sessions, per-signal values and clock skew. Expect `UNKNOWN` for the
+first ten gestures — that is `minimumGestures`, not a failure (§27).
+
+## Building and testing this repository
+
+```bash
+cd ios-sdk
+swift test                                   # 89 tests: engine, platform shell, shared parity
+swift test --filter VectorParityTests        # the ±0.001 cross-platform contract
+swift test --filter PerformanceTests         # the budget in docs/performance.md
+swift test -c release --filter PerformanceTests   # the configuration an app actually links
+xcodebuild -scheme TouchGuard -destination 'generic/platform=iOS Simulator' build
+```
+
+`swift test` runs on macOS, with no simulator, because `TouchGuardCore` imports nothing but the
+standard library and the UIKit files in `TouchGuard` sit behind `#if canImport(UIKit)`. On macOS the
+platform shell degrades to its injectable seams and the facade still builds and tests — which is why
+the whole engine is verifiable on a laptop, and why the same `shared/test-vectors` can hold this port
+and the Kotlin one to identical numbers.
+
+Everything builds in Swift 6 language mode with full concurrency checking. There is one
+`@unchecked Sendable`, on the touch observer, with its invariant stated at the declaration: every
+stored property is touched only inside a `@MainActor` method.
+
+## Do not do this
+
+- **Do not block a user on `.automation` alone.** The client runs on hardware an attacker controls
+  and can be patched. Combine it with server-side evidence —
+  [`docs/threat-model.md`](threat-model.md), T12 and T13.
+- **Do not describe this as 100 % bot detection.** It is not; the threat model says which threats
+  cannot be honestly claimed.
+- **Do not treat `.unknown` or `accessibilityActive` as risk.**
+- **Do not pass an email, phone number or name as `userId`.**
+- **Do not call `getResult()` in a loop expecting fresh analysis.** It returns the last computed
+  verdict; analysis is throttled to 4 Hz by design. Use `evaluateAction()` for an answer about the
+  touch happening right now.

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://touchguard.dev/schemas/v1/result.schema.json",
+  "title": "TouchGuardResult",
+  "description": "The public result returned by TouchGuard.getResult() on both platforms. This is the host-facing shape; it deliberately contains no raw touch data.",
+  "type": "object",
+  "required": ["schemaVersion", "classification", "installationId", "sessionId", "device", "timestamp"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "classification": { "$ref": "#/$defs/classification" },
+    "userId": {
+      "type": ["string", "null"],
+      "maxLength": 128,
+      "description": "Host-provided opaque user id, or null for an anonymous session. Never derived by the SDK.",
+      "$comment": "Must not be an email, phone number or name. The SDK cannot enforce this; documented as an integration requirement."
+    },
+    "installationId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "Random UUIDv4 generated on first initialize. Never derived from hardware identifiers."
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "device": { "$ref": "#/$defs/deviceInfo" },
+    "timestamp": {
+      "type": "integer",
+      "description": "Client wall-clock epoch milliseconds at which the result was produced. Not trusted by the backend, which records its own receive time."
+    },
+    "gestureCount": { "type": "integer", "minimum": 0 },
+    "context": { "$ref": "#/$defs/touchContext" },
+    "action": {
+      "type": ["string", "null"],
+      "maxLength": 64,
+      "description": "Set when the result came from evaluateAction(name)."
+    },
+    "modelVersion": { "type": "string", "examples": ["1.0.0"] },
+    "sdkVersion": { "type": "string", "examples": ["1.0.0"] }
+  },
+  "$defs": {
+    "classification": {
+      "type": "string",
+      "enum": ["HUMAN", "AUTOMATION", "UNKNOWN"]
+    },
+    "touchContext": {
+      "type": "string",
+      "enum": ["NONE", "LOGIN", "REGISTER", "PAYMENT", "TRANSFER", "PROMO", "GAME", "CHECKOUT", "CUSTOM"]
+    },
+    "deviceInfo": {
+      "type": "object",
+      "description": "Privacy-reviewed device fields only. Fields absent when the platform does not supply them; the SDK never guesses.",
+      "additionalProperties": false,
+      "required": ["platform", "sdkVersion"],
+      "properties": {
+        "platform": { "type": "string", "enum": ["android", "ios"] },
+        "manufacturer": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"], "description": "Model class (e.g. SM-S938B, iPhone17,3). Not a device identity." },
+        "osVersion": { "type": ["string", "null"] },
+        "appVersion": { "type": ["string", "null"] },
+        "appBuild": { "type": ["string", "null"] },
+        "sdkVersion": { "type": "string" },
+        "screenWidth": { "type": ["integer", "null"], "minimum": 0, "description": "Pixels." },
+        "screenHeight": { "type": ["integer", "null"], "minimum": 0 },
+        "screenScale": { "type": ["number", "null"], "minimum": 0 },
+        "screenDensity": { "type": ["number", "null"], "minimum": 0 },
+        "refreshRate": { "type": ["number", "null"], "minimum": 0 },
+        "locale": { "type": ["string", "null"], "description": "BCP-47, e.g. tr-TR." },
+        "timezone": { "type": ["string", "null"], "description": "IANA, e.g. Europe/Istanbul." },
+        "deviceClass": { "type": ["string", "null"], "enum": ["phone", "tablet", "tv", "foldable", "pad", "unknown", null] },
+        "isEmulator": { "type": ["boolean", "null"], "description": "Environment context only. Never contributes to automation risk." }
+      },
+      "$comment": "Forbidden by design and absent from this schema: IMEI, IMSI, SIM serial, MAC address, SSID, Bluetooth ids, phone number, contacts, clipboard, photos, SMS, call history, GPS, advertising id, hardware serial, ANDROID_ID, identifierForVendor."
+    }
+  }
+}

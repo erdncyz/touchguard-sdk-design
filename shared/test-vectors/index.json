@@ -1,0 +1,138 @@
+{
+  "specVersion": 1,
+  "vectors": [
+    {
+      "name": "human-mixed-taps-swipes",
+      "category": "human",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 361
+    },
+    {
+      "name": "human-taps-only",
+      "category": "human",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 129
+    },
+    {
+      "name": "human-swipes-only",
+      "category": "human",
+      "classification": "HUMAN",
+      "gestureCount": 20,
+      "sampleCount": 390
+    },
+    {
+      "name": "human-thin-sample",
+      "category": "boundary",
+      "classification": "HUMAN",
+      "gestureCount": 14,
+      "sampleCount": 54
+    },
+    {
+      "name": "bot-fixed-taps",
+      "category": "automation",
+      "classification": "AUTOMATION",
+      "gestureCount": 24,
+      "sampleCount": 72
+    },
+    {
+      "name": "bot-jittered-taps",
+      "category": "automation",
+      "classification": "UNKNOWN",
+      "gestureCount": 24,
+      "sampleCount": 72
+    },
+    {
+      "name": "bot-linear-swipes",
+      "category": "automation",
+      "classification": "AUTOMATION",
+      "gestureCount": 14,
+      "sampleCount": 280
+    },
+    {
+      "name": "bot-record-replay",
+      "category": "automation",
+      "classification": "AUTOMATION",
+      "gestureCount": 20,
+      "sampleCount": 396
+    },
+    {
+      "name": "fp-fast-human-tapper",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 132
+    },
+    {
+      "name": "fp-same-button-32x",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 32,
+      "sampleCount": 130
+    },
+    {
+      "name": "fp-metronomic-human",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 144
+    },
+    {
+      "name": "fp-repeated-scrolling",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 22,
+      "sampleCount": 436
+    },
+    {
+      "name": "fp-accessibility-user",
+      "category": "false-positive-guard",
+      "classification": "UNKNOWN",
+      "gestureCount": 34,
+      "sampleCount": 102
+    },
+    {
+      "name": "fp-game-player",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 30,
+      "sampleCount": 566
+    },
+    {
+      "name": "fp-no-pressure-device",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 343
+    },
+    {
+      "name": "fp-sparse-sampling",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 20,
+      "sampleCount": 60
+    },
+    {
+      "name": "availability-no-screen-size",
+      "category": "availability",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 358
+    },
+    {
+      "name": "availability-insufficient-gestures",
+      "category": "boundary",
+      "classification": "UNKNOWN",
+      "gestureCount": 5,
+      "sampleCount": 17
+    },
+    {
+      "name": "availability-cancelled-gestures",
+      "category": "availability",
+      "classification": "UNKNOWN",
+      "gestureCount": 6,
+      "sampleCount": 47
+    }
+  ]
+}

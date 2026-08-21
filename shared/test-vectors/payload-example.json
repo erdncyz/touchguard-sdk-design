@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "installationId": "8f14e45f-ea16-4c2b-9c1a-5d7f0a3b6e21",
+  "sessionId": "1d2f9a44-7c65-4bb8-8d10-3ea6c9b47f52",
+  "userId": "user_123",
+  "device": {
+    "platform": "android",
+    "manufacturer": "Google",
+    "model": "Pixel 7",
+    "osVersion": "14",
+    "appVersion": "1.4.0",
+    "sdkVersion": "1.0.0",
+    "screenWidth": 1080,
+    "screenHeight": 2400,
+    "screenDensity": 2.625,
+    "refreshRate": 90.0,
+    "locale": "tr-TR",
+    "timezone": "Europe/Istanbul",
+    "deviceClass": "phone",
+    "isEmulator": false
+  },
+  "classification": "HUMAN",
+  "clientTimestamp": 1787313600000,
+  "sessionStartedAt": 1787313480000,
+  "privacyMode": "BALANCED",
+  "context": "PAYMENT",
+  "action": "PAYMENT_CONFIRM",
+  "sdkVersion": "1.0.0",
+  "modelVersion": "heuristic-1",
+  "specVersion": 1,
+  "analysis": {
+    "automationScore": 0.18,
+    "confidence": 0.82,
+    "gestureCount": 14,
+    "totalGesturesObserved": 37,
+    "classificationReason": "SCORE_HUMAN"
+  },
+  "signals": {
+    "timing": { "value": 0.12, "availability": "AVAILABLE" },
+    "repetition": { "value": 0.2, "availability": "AVAILABLE" },
+    "trajectory": { "value": 0.24, "availability": "AVAILABLE" },
+    "coordinate": { "value": 0.15, "availability": "AVAILABLE" },
+    "environment": { "value": null, "availability": "UNAVAILABLE" }
+  },
+  "gestureTypeCounts": {
+    "TAP": 9,
+    "SWIPE": 4,
+    "SCROLL": 1
+  },
+  "contextFlags": {
+    "isEmulator": false,
+    "accessibilityActive": false,
+    "pressureCapable": true,
+    "areaCapable": true
+  }
+}

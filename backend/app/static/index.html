@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!--
+  The TouchGuard operator console. One page, no build step, no dependencies: it is served by the
+  same FastAPI app it reads from, so there is nothing to install and no second thing to deploy.
+  See app/routers/ui.py for why the script and styles are separate files (CSP) and why there is no
+  login form (the operator key is the credential, held in sessionStorage).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>TouchGuard — operator console</title>
+  <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <strong>TouchGuard</strong>
+    <span class="muted">operator console</span>
+  </div>
+  <form class="auth" id="auth" autocomplete="off">
+    <label class="sr" for="key">Operator key</label>
+    <input id="key" type="password" placeholder="operator key" spellcheck="false">
+    <button type="submit">Connect</button>
+    <button type="button" id="forget" class="ghost" hidden>Forget key</button>
+  </form>
+</header>
+
+<p class="notice">
+  Aggregates only — this backend stores no coordinates, no pressure samples and no gesture paths, in
+  any privacy mode. A classification comes from a client that can be patched: read it as
+  <strong>one input</strong> to your own risk decision, never as the sole authority.
+</p>
+
+<div id="error" class="error" hidden></div>
+
+<main>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Fleet</h2>
+      <div class="controls">
+        <label for="since">since</label>
+        <select id="since">
+          <option value="">all time</option>
+          <option value="1">last 24 hours</option>
+          <option value="7">last 7 days</option>
+          <option value="30">last 30 days</option>
+        </select>
+        <button type="button" id="refresh" class="ghost">Refresh</button>
+      </div>
+    </div>
+    <div id="stats" class="stats"></div>
+    <h3>Automation score distribution</h3>
+    <div id="histogram" class="histogram"></div>
+    <p class="hint">
+      A fleet of real users makes one broad hump on the left. A second cluster up against 1.0 is the
+      shape a patched client cannot forge convincingly — it needs many installations to agree.
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Users</h2>
+      <div class="controls">
+        <label for="classification">has result</label>
+        <select id="classification">
+          <option value="">any</option>
+          <option value="HUMAN">HUMAN</option>
+          <option value="AUTOMATION">AUTOMATION</option>
+          <option value="UNKNOWN">UNKNOWN</option>
+        </select>
+        <label for="limit">page</label>
+        <select id="limit">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="200">200</option>
+        </select>
+      </div>
+    </div>
+    <div id="users"></div>
+    <button type="button" id="more" class="ghost" hidden>Load more</button>
+  </section>
+
+  <section class="panel" id="detail-panel" hidden>
+    <div class="panel-head">
+      <h2 id="detail-title">Detail</h2>
+      <div class="controls">
+        <button type="button" id="back" class="ghost" hidden>Back</button>
+        <button type="button" id="close-detail" class="ghost">Close</button>
+      </div>
+    </div>
+    <div id="detail"></div>
+  </section>
+</main>
+
+<footer class="muted">
+  Reads, plus one write: erasure (<code>DELETE /v1/users/{id}</code>), on a user's own page, gated
+  behind typing the id. Nothing here configures or decides anything. Full API at
+  <a href="/docs">/docs</a>.
+</footer>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>
