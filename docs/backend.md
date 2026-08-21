@@ -6,7 +6,7 @@ human or like automation?* — by storing aggregates only.
 
 The backend is **optional**. The SDK is local-first and fully functional with no network.
 
-It is implemented and tested: 119 pytest tests, green on SQLite (the fast suite) and against real
+It is implemented and tested: 141 pytest tests, green on SQLite (the fast suite) and against real
 PostgreSQL 16 (the migration, index and `jsonb` suite). Every design statement below describes code
 in `backend/`, not an intention. Its security properties are itemised with their evidence in
 [`hardening.md`](hardening.md).
@@ -20,7 +20,7 @@ curl localhost:8000/readyz      # {"status":"ready"} — this one touches the da
 open localhost:8000/ui          # operator console, non-production environments only
 open localhost:8000/docs        # interactive API, non-production environments only
 
-docker compose run --rm api pytest -q           # → 119 passed
+docker compose run --rm api pytest -q           # → 141 passed
 
 # reachable from a phone on the same Wi-Fi, for real-device testing (see docs/ios.md)
 docker compose -f docker-compose.yml -f docker-compose.device.yml up -d api
@@ -131,6 +131,52 @@ eval curl -X POST localhost:8000/v1/results $HDRS -H 'Content-Type: application/
 `sign` prints all four headers on one line precisely so that both uses work: pasting it into a curl
 command, and capturing it in a shell variable, where embedded newlines would each be read as a
 separate word.
+
+### Provisioning a key at runtime
+
+The CLI is fine for a test device and useless for a fleet: an app installed by a hundred thousand
+people cannot have an operator type a command per installation. So the same operation is also an
+endpoint, guarded by a **third credential** that exists only for this:
+
+```bash
+# the host's backend, server-to-server, after it has authenticated the user's session itself
+curl -X POST https://tg.example.com/v1/installations/<installation-uuid>/key \
+     -H "X-TG-Provisioning-Key: $TG_PROVISIONING_API_KEYS"
+# → 201 {"installationId":"…","secret":"…","issuedAt":"…","rotated":false}
+
+curl -X DELETE https://tg.example.com/v1/installations/<installation-uuid>/key \
+     -H "X-TG-Provisioning-Key: $TG_PROVISIONING_API_KEYS"
+# → 200 {"installationId":"…","revokedAt":"…"}
+```
+
+The flow it completes:
+
+```
+app  ──"here is my installationId, and my session cookie"──▶  the integrator's own backend
+                                                                        │  (authenticates the user;
+                                                                        │   this is the step only it
+                                                                        │   can perform)
+                                                                        ▼
+                                              POST /v1/installations/{id}/key + provisioning key
+                                                                        │
+app  ◀──────────────── the minted secret, for this one installation ────┘
+```
+
+Three rules that the code enforces rather than documents:
+
+- **The provisioning key never goes into a mobile app.** Whoever holds it can mint a key for *any*
+  installation id, which is the whole fleet. It belongs in the integrator's server environment only.
+  `TG_PROVISIONING_API_KEYS`, `TG_OPERATOR_API_KEYS` and `TG_DEV_SHARED_INGEST_KEY` must be three
+  distinct values; reusing one collapses the privilege separation and the app refuses to boot.
+- **There is no read-back.** No `GET` route anywhere returns a stored key — a test asserts this
+  against the live route table. Recovery from a lost key is rotation, not retrieval, so a leaked
+  operator or provisioning credential cannot be turned into someone else's signing key.
+- **Every call mints a fresh secret and invalidates the previous one** (`rotated: true` says so).
+  The device notices via a `401` on its next report and re-fetches; there is no grace window, because
+  two live keys for one installation is exactly the state a stolen key wants to be in.
+
+Leave `TG_PROVISIONING_API_KEYS` unset and the endpoints answer `503` with a pointer to the CLI. That
+is the right default: a deployment that provisions by hand should not expose the route at all.
 
 ## Responsibilities
 
@@ -287,6 +333,17 @@ detected" hands the attacker a free oracle to tune against.
 Read endpoints use a separate operator credential from the ingest credential. An extracted client
 key must not be able to read anyone's history.
 
+### Provisioning endpoints
+
+| Endpoint | Returns |
+|---|---|
+| `POST /v1/installations/{installation_id}/key` | `201` a freshly minted ingest secret, shown once |
+| `DELETE /v1/installations/{installation_id}/key` | `200` the revocation timestamp; idempotent |
+
+Both require `X-TG-Provisioning-Key`, which is neither the ingest nor the operator credential: an
+operator key can read history but cannot mint a signing key, and the provisioning key can mint one
+but cannot read a single result. See "Provisioning a key at runtime" above for the flow and the rules.
+
 ## Security
 
 Per requirement, **no server secret is hardcoded in the SDK**, and client-side secrets are assumed
@@ -297,6 +354,10 @@ extractable. So:
   `strings`, not in the APK/IPA.
 - A compromised key therefore forges one installation's telemetry, not the fleet's — and it can be
   revoked for that installation alone.
+- Three credentials, three privileges, and no overlap: **ingest** signs one installation's reports,
+  **operator** reads aggregates, **provisioning** mints ingest keys. `Settings` refuses to start if any
+  two of them share a value, because a single shared string would silently grant an extracted client
+  key the power to read the fleet's history or mint keys for it.
 - Replay protection: `timestamp` window + `nonce` uniqueness table with TTL eviction.
 - Rate limiting per installation and per IP, with a burst allowance; `429` with `Retry-After`.
 - Strict Pydantic models with `extra="forbid"`, mirroring `additionalProperties: false`. Unknown

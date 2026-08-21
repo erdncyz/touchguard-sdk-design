@@ -1,172 +1,226 @@
 # TouchGuard
 
-On-device human vs. automation detection for Android and iOS, based on touch and gesture behavior.
+*[Türkçe](README.tr.md)*
 
-TouchGuard observes how the screen is touched — rhythm, press duration, path shape, velocity
-profile, repetition — and classifies the session as `HUMAN`, `AUTOMATION` or `UNKNOWN`. It
-attributes that verdict to a user, an app installation, a device and a session, and it does so
-without collecting a single identifier that could be used to fingerprint a person.
+On-device human vs. automation detection for Android and iOS, based on touch and gesture behavior.
+It classifies a session as `HUMAN`, `AUTOMATION` or `UNKNOWN`, works fully offline, and collects no
+identifier that could fingerprint a person.
+
+> Treat the verdict as **one input to a server-side risk decision**, never as the sole authority.
+> `UNKNOWN` means "no evidence", not suspicion. Details:
+> [`docs/threat-model.md`](docs/threat-model.md) · [`docs/privacy.md`](docs/privacy.md).
+
+---
+
+## 1. Android integration
 
 ```kotlin
-TouchGuard.initialize(applicationContext)
-TouchGuard.setUserId("usr_f298ab029")
-TouchGuard.start()
+// build.gradle.kts
+implementation("com.touchguard:touchguard:1.0.0")
+```
 
-when (TouchGuard.getClassification()) {
-    HUMAN      -> proceed()
-    AUTOMATION -> raiseRiskScore()   // never the sole authority — see below
-    UNKNOWN    -> proceed()          // UNKNOWN is not guilt
+```kotlin
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        TouchGuard.initialize(this)   // idempotent
+        TouchGuard.start()
+    }
 }
 ```
 
+That is the whole wiring: no view subclassing, no per-screen code, no permission.
+
+```kotlin
+// on login / logout — pass an opaque id, never an e-mail, phone or name
+TouchGuard.setUserId("usr_f298ab029")
+TouchGuard.clearUser()
+
+// wherever a decision is made
+when (TouchGuard.getClassification()) {
+    TouchClassification.HUMAN      -> proceed()
+    TouchClassification.AUTOMATION -> raiseRiskScore()
+    TouchClassification.UNKNOWN    -> proceed()
+}
+
+// for the tap being decided right now (synchronous, ~0.35 ms)
+val result = TouchGuard.evaluateAction("PAYMENT_CONFIRM")
+```
+
+Optional configuration — defaults are the calibrated ones; change them only with the false-positive
+suite in front of you:
+
+```kotlin
+TouchGuard.initialize(
+    this,
+    TouchGuardConfig(
+        detection = DetectionConfig(minimumGestures = 10, humanThreshold = 0.30, automationThreshold = 0.75),
+        privacyMode = PrivacyMode.STRICT,
+        enableRemoteReporting = false,
+        debugLogging = false,
+    ),
+)
+```
+
+Full API, R8 notes and the "do not do this" list: [`docs/android.md`](docs/android.md).
+
+## 2. iOS integration
+
+Xcode ▸ **File ▸ Add Package Dependencies…** → `https://github.com/touchguard/touchguard.git`,
+add the `TouchGuard` product. Or in `Package.swift`:
+
 ```swift
-TouchGuard.shared.initialize()
-TouchGuard.shared.setUserId("usr_f298ab029")
-TouchGuard.shared.start()
-
-let result = TouchGuard.shared.getResult()
+.package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
 ```
 
-That is the whole integration. No view subclassing, no per-screen wiring, no permissions.
+```swift
+import TouchGuard
 
-## Read this before using it
-
-**TouchGuard does not claim 100 % bot detection, and you should not describe it that way.** Of the
-13 threats in [`docs/threat-model.md`](docs/threat-model.md), 6 are detected strongly, 2 partially,
-1 is suppressed by deliberate policy, and 3 cannot be honestly claimed by any in-process client
-library — including a patched SDK, which by definition cannot vouch for itself.
-
-The client runs on hardware an attacker controls. Treat the classification as **one input to a
-server-side risk decision**, never as the sole authority for a security-critical action. Ship the
-score, not just the label, and combine it with what your backend already knows.
-
-Also read: this is **not** a fingerprinting or user-surveillance tool. It reads no IMEI, no MAC
-address, no advertising ID, no hardware serial, no `ANDROID_ID`, no `identifierForVendor`, no
-location, no contacts, no clipboard. See [`docs/privacy.md`](docs/privacy.md).
-
-## Design priorities
-
-1. **Lowest possible false-positive rate.** Calling a real user a bot is worse than missing a bot.
-   Measured across the guard suite: **zero false positives**, worst human score 0.207 against a
-   `HUMAN` threshold of 0.30. Where detection and false-positive safety conflict, this repo records
-   the miss instead of trading it away — see the `bot-jittered-taps` known miss at 0.730.
-2. **Accessibility users are never bots.** TalkBack, Switch Access, VoiceOver, Switch Control and
-   AssistiveTouch produce synthetic events by design. TouchGuard requires 3× more evidence and
-   dampens confidence, yielding `UNKNOWN` rather than an accusation.
-3. **Privacy by construction.** Raw coordinates, pressure and gesture paths never touch disk and
-   never leave the device, in any mode. Only aggregate scores are transmittable, and only if you
-   opt in.
-4. **Never decide on one touch, or one signal.** Minimum 10 gestures; at least 2 independent
-   signals must corroborate before `AUTOMATION` is mathematically reachable.
-5. **Local-first.** V1 works fully offline. Remote reporting is opt-in and has no default endpoint.
-
-## Repository
-
-```
-shared/            normative detection spec, JSON Schemas, cross-platform test vectors
-android-sdk/       :touchguard-core (pure Kotlin/JVM) · :touchguard (Android) · sample-app
-ios-sdk/           TouchGuardCore (pure Swift) · TouchGuard (UIKit) · ExampleApp
-backend/           optional FastAPI + PostgreSQL aggregate store, with an operator console
-docs/              architecture · detection · privacy · threat-model · android · ios · backend · performance
+@main
+struct MyApp: App {
+    init() {
+        TouchGuard.shared.initialize()   // main thread, at launch
+        TouchGuard.shared.start()
+    }
+    var body: some Scene { WindowGroup { RootView() } }
+}
 ```
 
-The detection engine is written twice, natively, with no platform imports — which is what makes it
-testable on a laptop with no emulator and no simulator, and what lets both platforms be held to
-identical numbers (±0.001) against the shared vectors.
+No `UIApplication` subclass, no view modifier, no `Info.plist` entry, no permission.
+
+```swift
+TouchGuard.shared.setUserId("usr_f298ab029")   // opaque id; clearUser() on logout
+
+switch TouchGuard.shared.getClassification() {
+case .human:      proceed()
+case .automation: raiseRiskScore()
+case .unknown:    proceed()
+}
+
+let result = TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
+```
+
+Full API and keychain behavior: [`docs/ios.md`](docs/ios.md).
+
+## 3. Sending reports (optional)
+
+The SDK ships no HTTP client and no endpoint — a credential inside an app binary is a credential an
+attacker has. Inject your own authenticated networking:
+
+```kotlin
+TouchGuard.setTransport(object : TelemetryTransport {
+    override suspend fun send(payload: TelemetryPayload): Boolean = myApiClient.post(payload)
+})
+```
+
+```swift
+TouchGuard.shared.setTransport(myTransport)
+```
+
+On iOS there is also an opt-in reference implementation, so signing, throttling, keychain storage and
+401-driven key refresh do not have to be rewritten per integration. It is a separate SPM product —
+link it and the endpoint is still yours to name, the credential still comes from your backend:
+
+```swift
+import TouchGuardTransport
+
+var configuration = HTTPTelemetryTransport.Configuration(baseURL: URL(string: "https://tg.example.com")!)
+let keys = KeychainIngestKeyProvider { installationId in
+    try await MyAPI.provisionTouchGuardKey(installationId: installationId)   // your session, your server
+}
+TouchGuard.shared.setTransport(HTTPTelemetryTransport(configuration, keyProvider: keys))
+```
+
+An integration that does not link it contains no HTTP client and no endpoint at all. The Android
+equivalent is not written yet; on that side the transport is still yours to implement against the
+signature scheme in [`docs/backend.md`](docs/backend.md).
+
+Only aggregate scores are transmittable. Coordinates, pressure and gesture paths never leave the
+device and never touch disk, in any mode.
+
+## 4. Running the backend (optional)
+
+```bash
+cp backend/.env.example backend/.env     # development defaults; read the comments before deploying
+docker compose up -d api                 # starts Postgres, migrates, serves :8000
+
+curl localhost:8000/healthz              # {"status":"ok"}
+open localhost:8000/docs                 # interactive API (non-production only)
+open localhost:8000/ui                   # operator console — key: dev-operator-key
+```
+
+### Which URL the app should point at
+
+Compose publishes the API on `127.0.0.1:8000`, so the base URL your transport needs depends on where
+the client runs. The api container prints this list on startup too (`docker compose logs api`):
+
+| Client | Base URL |
+|---|---|
+| this machine — `curl`, browser, `/ui` | `http://localhost:8000` |
+| Android emulator | `http://10.0.2.2:8000` — the emulator's fixed alias for the host; `localhost` there is the emulated device |
+| iOS simulator | `http://localhost:8000` — it shares the host's network |
+| real phone on the same Wi-Fi | `http://<this-machine-ip>:8000` — `ipconfig getifaddr en0`, and start with `-f docker-compose.yml -f docker-compose.device.yml` so the port is not bound to loopback |
+
+Cleartext HTTP is for this local rig only: Android needs a debug-manifest
+`android:usesCleartextTraffic="true"` to allow it, and a real deployment sets `TG_REQUIRE_HTTPS=true`.
+
+See something in the console:
+
+```bash
+docker compose run --rm api python tools/seed_demo.py --url http://api:8000
+```
+
+Tests: `docker compose run --rm api pytest -q` → 141 passed.
+Note it **empties the compose database**; `docker compose restart api` re-migrates afterwards.
+
+Stop with `docker compose down` (add `-v` to drop the data volume).
+
+### How the app gets its ingest key
+
+Each installation signs its reports with its **own** HMAC key. Your backend mints it, over its own
+authenticated session with the app — the mobile app never holds the provisioning credential:
+
+```bash
+curl -X POST localhost:8000/v1/installations/<installation-uuid>/key \
+     -H 'X-TG-Provisioning-Key: dev-provisioning-key'
+# → 201 {"installationId":"…","secret":"…","issuedAt":"…","rotated":false}
+```
+
+The secret is shown once; forward it to that one installation, which stores it in the Keychain /
+EncryptedSharedPreferences and signs `POST /v1/results` with it. Rotation is immediate and has no
+grace period, so call this when an installation has no key or ingest answered 401 — not on every
+launch. `DELETE` the same path to revoke. `python -m app.cli issue-key <uuid>` does the same job
+from the CLI.
+
+Signature scheme, endpoints, data model and retention: [`docs/backend.md`](docs/backend.md).
+
+## Requirements
+
+- **Android**: minSdk 24, compileSdk 36, JVM 17. Zero permissions.
+- **iOS**: 14+, SPM, Swift 6. Public UIKit API only.
+- **Backend** (optional): Docker. Set `TG_ENVIRONMENT=production`, `TG_REQUIRE_HTTPS=true`, a real
+  `TG_OPERATOR_API_KEYS` and `TG_PROVISIONING_API_KEYS`, and no shared ingest key — the app refuses
+  to boot with a shared key in production.
+
+## Cost
+
+Per touch sample on the UI thread: **0.036 µs** (Android) / **0.041 µs** (iOS). Full analysis:
+**p50 0.5 ms**, off the UI thread, throttled to 4 Hz. Total RAM held: **104 KiB**.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [`docs/architecture.md`](docs/architecture.md) | layers, data flow, identity model, session model, public API, testing strategy, milestones |
-| [`docs/detection.md`](docs/detection.md) | how the five signals work, in prose, with the calibration baseline |
-| [`shared/detection-spec.md`](shared/detection-spec.md) | **normative**: every formula, weight, threshold and tolerance |
-| [`docs/privacy.md`](docs/privacy.md) | what is never collected, what is, and why |
-| [`docs/threat-model.md`](docs/threat-model.md) | 13 threats, each with detection limitations stated plainly |
-| [`docs/android.md`](docs/android.md) | **integration guide**: dependency, API, config, R8, publishing, "do not do this" |
-| [`docs/ios.md`](docs/ios.md) | **integration guide**: SPM, API, config, keychain, how touches are observed |
+| [`docs/android.md`](docs/android.md) · [`docs/ios.md`](docs/ios.md) | full integration guides |
 | [`docs/backend.md`](docs/backend.md) | data model, API, HMAC/replay/rate-limit design |
-| [`docs/performance.md`](docs/performance.md) | measured per-sample and per-analysis cost, with the budgets asserted in tests |
-| [`docs/hardening.md`](docs/hardening.md) | security review: every claim, how it is enforced, how it was checked — and the two defects it found |
+| [`docs/detection.md`](docs/detection.md) · [`shared/detection-spec.md`](shared/detection-spec.md) | how the five signals work · every formula and threshold |
+| [`docs/privacy.md`](docs/privacy.md) · [`docs/threat-model.md`](docs/threat-model.md) | what is never collected · 13 threats and their limits |
+| [`docs/architecture.md`](docs/architecture.md) · [`docs/performance.md`](docs/performance.md) · [`docs/hardening.md`](docs/hardening.md) | layers and data flow · measured cost · security review |
 
-## Status
-
-| Milestone | Contents | State |
-|---|---|---|
-| **M0** | detection spec, 3 JSON Schemas, 19 test vectors, reference oracle, 5 design docs | **complete** |
-| **M1** | Android: `touchguard-core` → `touchguard` → sample app | **complete** |
-| **M2** | iOS: `TouchGuardCore` → `TouchGuard` → example app | **complete** |
-| **M3** | backend: FastAPI, Alembic, HMAC, Docker Compose, 119 tests on SQLite **and** PostgreSQL 16 | **complete** |
-| **M4** | integration guides, Maven publishing, measured performance, hardening pass | **complete** |
-
-Every milestone was verified by running it, not by reading it: the numbers below are from this
-machine (Apple M4, macOS 26.6.2).
-
-### Verifying all of it today
-
-```bash
-# shared — the spec oracle and the release gate
-cd shared/tools
-python3 probe.py                # calibration workbench: every scenario's signals and scores
-python3 gen_vectors.py --check  # vectors still match the reference engine
-python3 validate.py             # schema validation + the false-positive release gate  → 19 valid
-
-# Android — no standalone JDK here, so use Android Studio's JBR for the launcher too
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-cd android-sdk
-./gradlew :touchguard-core:test :touchguard:testDebugUnitTest   # → 74 tests (34 engine + 40 platform)
-./gradlew :sample-app:assembleDebug
-./gradlew :touchguard-core:publishToMavenLocal :touchguard:publishToMavenLocal
-
-# iOS — runs on macOS with no simulator, because the engine imports nothing but the stdlib
-cd ios-sdk && swift test                                    # → 89 tests
-xcodebuild -scheme TouchGuard -destination 'generic/platform=iOS Simulator' build
-
-# backend — compose file is at the repository root
-docker compose run --rm api pytest -q                        # → 119 tests
-
-# and to look at it: seed a plausible fleet, then open the operator console
-docker compose up -d api
-docker compose run --rm api python tools/seed_demo.py --url http://api:8000
-open localhost:8000/ui                                       # key: dev-operator-key
-```
-
-`shared/tools/` is a **specification oracle** used to generate the vectors' expected values from
-the spec rather than from whichever implementation happened to be written first. It is not shipped
-and is not a third supported implementation.
-
-## Installing
-
-```kotlin
-// Android — see docs/android.md
-implementation("com.touchguard:touchguard:1.0.0")
-```
-
-```swift
-// iOS — see docs/ios.md
-.package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
-```
-
-## Requirements
-
-- Android: minSdk 24, compileSdk 36, JVM 17. Dependencies: `kotlinx-coroutines`,
-  `androidx.security-crypto`. Zero permissions — the library manifest declares none, which you can
-  verify in your own merged manifest.
-- iOS: 14+, SPM, Swift 6 language mode. Public UIKit API only — no private API, no `sendEvent`
-  swizzling, no `Info.plist` entry.
-- Backend (optional): Docker; Python 3.12 in-container.
-
-## Cost
-
-Per touch sample on the UI thread: **0.036 µs** and 139 bytes on Android, **0.041 µs** on iOS
-(release). A full analysis over the 100-gesture history: **p50 0.5 ms**, off the UI thread, throttled
-to 4 Hz. Total RAM held: **104 KiB**, which is also the entire raw-data exposure of the SDK. Details
-and how to re-measure: [`docs/performance.md`](docs/performance.md).
+Building and testing this repository from source: [`docs/android.md`](docs/android.md#building-and-testing-this-repository)
+and [`docs/ios.md`](docs/ios.md).
 
 ## License
 
-Apache-2.0. See [`LICENSE`](LICENSE).
-
-The `threathunterX/gesture-fingerprint` project was reviewed as a **conceptual reference only** —
-no code was copied, and the implementation here is a clean native one. Attribution details are in
-Appendix C of `shared/detection-spec.md`.
+Apache-2.0. See [`LICENSE`](LICENSE). The `threathunterX/gesture-fingerprint` project was reviewed as
+a conceptual reference only — no code was copied; see Appendix C of `shared/detection-spec.md`.

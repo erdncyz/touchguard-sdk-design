@@ -43,7 +43,23 @@ services:
       TG_ENVIRONMENT: development
       TG_REQUIRE_HTTPS: "false"
       TG_OPERATOR_API_KEYS: dev-operator-key
+      # Three distinct values on purpose, and the app refuses to boot if two of them match: ingest
+      # writes one installation, operator reads everyone's history, provisioning mints ingest keys.
+      TG_PROVISIONING_API_KEYS: dev-provisioning-key
       TG_DEV_SHARED_INGEST_KEY: dev-shared-ingest-key
+    # Which URL a client puts in its transport depends on where that client runs. `127.0.0.1` here
+    # means the port is only reachable from this machine and its emulators — a phone on the Wi-Fi
+    # needs the device overlay, which is the one file that relaxes this:
+    #
+    #   this Mac (curl, browser, /ui)   http://localhost:8000
+    #   Android emulator                http://10.0.2.2:8000    ← the emulator's alias for the host
+    #   iOS simulator                   http://localhost:8000    (it shares the host's network)
+    #   real phone on the same Wi-Fi    http://<this-mac-ip>:8000
+    #                                   `ipconfig getifaddr en0` prints the IP, and it only answers
+    #                                   with `-f docker-compose.device.yml` — see that file
+    #
+    # 10.0.2.2 is not configurable and not a typo: Android's emulator NAT maps it to the host's
+    # loopback. `localhost` inside the emulator is the emulated device itself, which serves nothing.
     ports:
       - "127.0.0.1:8000:8000"
     # Migrations run before the server, in the same container that will serve traffic: the schema a

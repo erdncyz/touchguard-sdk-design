@@ -208,6 +208,31 @@ class IngestAccepted(BaseModel):
 
 
 # --------------------------------------------------------------------------------------------
+# Provisioning models
+# --------------------------------------------------------------------------------------------
+
+
+class IngestKeyIssued(BaseModel):
+    """The only response that ever contains a secret.
+
+    `secret` is shown once per issue. The row stores it — HMAC verification needs the key itself, so
+    it cannot be a one-way hash — but no read endpoint returns it, and the integrator's backend is
+    expected to forward it to the one installation it was minted for and keep no copy.
+    """
+
+    installationId: uuid.UUID
+    secret: str
+    issuedAt: Utc
+    #: True when this replaced an existing key, which stopped working the moment this was issued.
+    rotated: bool
+
+
+class IngestKeyRevoked(BaseModel):
+    installationId: uuid.UUID
+    revokedAt: Utc
+
+
+# --------------------------------------------------------------------------------------------
 # Read models
 # --------------------------------------------------------------------------------------------
 

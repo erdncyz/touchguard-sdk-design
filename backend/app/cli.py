@@ -1,9 +1,16 @@
 """Operator CLI: `python -m app.cli <command>`.
 
-Key provisioning is a command rather than an endpoint on purpose. An HTTP endpoint that hands out
-ingest keys is an endpoint that hands them out to whoever reaches it; in a real deployment the host
-app's own authenticated backend calls `issue_key()` in-process, after it has decided the caller is a
-genuine install. This CLI is the same operation, for local development and for manual recovery.
+Key provisioning lives in three places, for three different callers, over one implementation:
+
+* this CLI, for local development, for the first key on a small deployment, and for manual recovery;
+* `issue_key()` / `revoke_key()` in-process, for an integrator's backend that shares this database;
+* `POST /v1/installations/{id}/key` (`app/routers/provision.py`), for an integrator's backend that
+  does not — which is the fleet case, since a per-installation key has to be minted the first time
+  each install asks for one and nobody runs a CLI a million times.
+
+The endpoint is behind its own credential, distinct from ingest and operator, and closed unless
+configured. What must stay true in all three is that the *app* never mints its own key: the
+integrator's own authenticated backend decides the caller is a genuine install first (§95).
 
     python -m app.cli issue-key 3f0d...                # mint or rotate one installation's key
     python -m app.cli revoke-key 3f0d...               # refuse it from now on

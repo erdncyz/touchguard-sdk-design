@@ -197,6 +197,57 @@ TouchGuard.shared.setTransport(MyTransport())
 Implementations must not block and must not throw; any failure is treated as "not reported". See
 [`docs/backend.md`](backend.md) for the reference receiver.
 
+### Or link the reference transport
+
+Writing that transport by hand means writing the HMAC signing string, the body-by-hash binding, a
+send throttle, key caching, and 401-driven key refresh — about 150 lines, and the parts that are easy
+to get subtly wrong are the parts that fail silently. `TouchGuardTransport` is an **opt-in third
+product** of the same package that does all of it:
+
+```swift
+import TouchGuard
+import TouchGuardTransport
+
+var configuration = HTTPTelemetryTransport.Configuration(
+    baseURL: URL(string: "https://tg.example.com")!   // your deployment; the SDK names no default
+)
+configuration.minimumReportInterval = 5               // 20:1 against the 250 ms analysis interval
+
+// The only thing you supply: a call to *your own* backend, over the session it has already
+// authenticated. Nothing in the SDK can mint a key — only your server knows the caller is genuine.
+let keys = KeychainIngestKeyProvider { installationId in
+    try await MyAPI.provisionTouchGuardKey(installationId: installationId)
+}
+
+TouchGuard.shared.setTransport(HTTPTelemetryTransport(configuration, keyProvider: keys))
+```
+
+On your side, that one call forwards to the provisioning endpoint with the server-to-server
+credential — see "Provisioning a key at runtime" in [`docs/backend.md`](backend.md#provisioning-a-key-at-runtime).
+The provisioning key stays on your server; the app only ever sees the ingest key minted for its own
+installation.
+
+What the module handles so an integration does not have to:
+
+| Concern | Behaviour |
+|---|---|
+| Signing | `HMAC-SHA256(key, "ts.nonce.sha256(body))")`, signed over the exact bytes POSTed |
+| Throttling | one report per `minimumReportInterval`, spent on the *attempt* so an outage cannot be retried at 4 Hz |
+| Key storage | keychain, `AfterFirstUnlockThisDeviceOnly`, non-synchronizable, per installation |
+| Key refresh | a `401` discards the cached key, re-fetches, and retries **once** with a fresh nonce |
+| Cold-start races | single-flight, so two concurrent reports cause one provisioning call |
+| `429` | honours `Retry-After` before attempting again |
+| Plaintext HTTP | refused unless `allowsInsecureHTTP = true`, and never downgraded silently |
+| Failures | logged, never thrown, never queued to disk — a stale verdict is worth less than the next one |
+
+Still no endpoint, no credential and no HTTP client inside `TouchGuard` itself: an integration that
+does not link `TouchGuardTransport` contains none of this, which is why it is a separate product
+rather than a flag.
+
+Set `configuration.debugLogging = true` while wiring it up. A rejected report logs the status and the
+server's message — the difference between five minutes and an afternoon, because a silent `400` on a
+field name looks exactly like "the SDK isn't working".
+
 ## Accessibility
 
 VoiceOver, Switch Control and AssistiveTouch produce synthetic-looking events on behalf of a real
@@ -247,9 +298,24 @@ ipconfig getifaddr en0        # the address to put in the app
 Bring it down (`docker compose down`) when the test is over — while it is up, everything on that
 network can reach an API that speaks plain HTTP and serves `/ui`.
 
-**3. Give the host app a signed transport.** The SDK has none, by design (§95). A debug-only one in
-the host app is ~60 lines: serialize the payload to the shape in
-`shared/schemas/telemetry.schema.json`, then
+**3. Give the host app a signed transport.** The SDK has none, by design (§95). The short path is to
+add the `TouchGuardTransport` product as well and point it at the LAN address with
+`allowsInsecureHTTP = true`, handing it a fetch closure that returns `TG_DEV_SHARED_INGEST_KEY` — the
+shared development key the backend accepts from any installation and refuses outright when
+`TG_ENVIRONMENT=production`:
+
+```swift
+#if DEBUG
+var configuration = HTTPTelemetryTransport.Configuration(baseURL: URL(string: "http://<mac-ip>:8000")!)
+configuration.allowsInsecureHTTP = true      // LAN test rig only
+configuration.debugLogging = true
+let keys = KeychainIngestKeyProvider.inMemory { _ in "dev-shared-ingest-key" }
+TouchGuard.shared.setTransport(HTTPTelemetryTransport(configuration, keyProvider: keys))
+#endif
+```
+
+Rolling your own instead is a debug-only ~60 lines in the host app: serialize the payload to the shape
+in `shared/schemas/telemetry.schema.json`, then
 
 ```swift
 let signing = "\(timestampMillis).\(nonce).\(sha256Hex(body))"
@@ -279,7 +345,8 @@ first ten gestures — that is `minimumGestures`, not a failure (§27).
 
 ```bash
 cd ios-sdk
-swift test                                   # 89 tests: engine, platform shell, shared parity
+swift test                                   # 126 tests: engine, platform shell, shared parity, transport
+swift test --filter TouchGuardTransportTests # signing vector, key lifecycle, envelope vs the schema
 swift test --filter VectorParityTests        # the ±0.001 cross-platform contract
 swift test --filter PerformanceTests         # the budget in docs/performance.md
 swift test -c release --filter PerformanceTests   # the configuration an app actually links
@@ -305,6 +372,11 @@ stored property is touched only inside a `@MainActor` method.
   cannot be honestly claimed.
 - **Do not treat `.unknown` or `accessibilityActive` as risk.**
 - **Do not pass an email, phone number or name as `userId`.**
+- **Do not put the provisioning key in the app.** It mints an ingest key for *any* installation id, so
+  in a bundle it is a key to the whole fleet. The app calls your backend; your backend holds that key.
+- **Do not ship the shared development ingest key.** It is accepted from any installation, which is the
+  opposite of a per-installation credential. The backend refuses it under `TG_ENVIRONMENT=production`,
+  but a release build should not contain it in the first place.
 - **Do not call `getResult()` in a loop expecting fresh analysis.** It returns the last computed
   verdict; analysis is throttled to 4 Hz by design. Use `evaluateAction()` for an answer about the
   touch happening right now.

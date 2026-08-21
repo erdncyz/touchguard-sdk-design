@@ -18,6 +18,10 @@ let package = Package(
     products: [
         .library(name: "TouchGuardCore", targets: ["TouchGuardCore"]),
         .library(name: "TouchGuard", targets: ["TouchGuard"]),
+        // Opt-in, and a third product rather than part of TouchGuard, so that "the SDK ships no HTTP
+        // client and no endpoint" stays literally true of what an offline integration links. It
+        // carries no credential and no default server either — both are arguments the host supplies.
+        .library(name: "TouchGuardTransport", targets: ["TouchGuardTransport"]),
     ],
     targets: [
         .target(
@@ -29,6 +33,11 @@ let package = Package(
             dependencies: ["TouchGuardCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .target(
+            name: "TouchGuardTransport",
+            dependencies: ["TouchGuard", "TouchGuardCore"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "TouchGuardCoreTests",
             dependencies: ["TouchGuardCore"],
@@ -37,6 +46,11 @@ let package = Package(
         .testTarget(
             name: "TouchGuardTests",
             dependencies: ["TouchGuard", "TouchGuardCore"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "TouchGuardTransportTests",
+            dependencies: ["TouchGuardTransport", "TouchGuard", "TouchGuardCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

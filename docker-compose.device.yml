@@ -16,6 +16,16 @@
 #   docker compose down
 #
 # The database stays on 127.0.0.1 either way — a phone has no business reaching Postgres.
+#
+# The URL to put in the app's transport is this Mac's LAN address, not localhost — localhost on a
+# phone is the phone:
+#
+#   ipconfig getifaddr en0        # e.g. 192.168.1.24  → http://192.168.1.24:8000
+#
+# An Android emulator does not need this file at all: it reaches the host at http://10.0.2.2:8000
+# through the base compose file's 127.0.0.1 binding. Android also blocks cleartext HTTP by default,
+# so a debug-only `android:usesCleartextTraffic="true"` (or a network-security-config limited to that
+# IP) belongs in the *debug* manifest of the app doing the testing — never in a release one.
 
 # `!override` is load-bearing: Compose *merges* `ports` lists by default, so without it the service
 # would try to publish 127.0.0.1:8000 and 0.0.0.0:8000 at once and fail to bind the second.

@@ -31,7 +31,7 @@ from .config import Settings, get_settings
 from .db import get_sessionmaker, init_engine
 from .ratelimit import RateLimiter
 from .retention import purge
-from .routers import health, ingest, read, ui
+from .routers import health, ingest, provision, read, ui
 
 log = logging.getLogger("touchguard")
 
@@ -83,6 +83,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(ingest.router, prefix=API_PREFIX)
+    # Before `read`, which owns `GET /installations/{id}`: the paths do not collide, but keeping the
+    # narrower `/key` routes registered first means a future change to either cannot shadow the other.
+    app.include_router(provision.router, prefix=API_PREFIX)
     app.include_router(read.router, prefix=API_PREFIX)
     if settings.operator_ui_enabled:
         # Static files only, and no prefix: the console is a client of `/v1`, not part of the API.
@@ -106,12 +109,32 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.warning(
             "running with environment=%s — production safeguards relaxed", settings.environment
         )
+        # The one thing a developer needs next and cannot read off the port binding: which host name
+        # reaches this server from where. An Android emulator cannot use localhost — inside the
+        # emulator that name is the emulated device — so it goes through the NAT alias 10.0.2.2, and a
+        # real phone needs the machine's LAN address, which only answers with
+        # docker-compose.device.yml. The port below is compose's published one; the app itself only
+        # knows the port uvicorn was given, so a non-default publish makes this a template, not a fact.
+        log.warning(
+            "client base URL for a transport — this machine and the iOS simulator: "
+            "http://localhost:8000 · Android emulator: http://10.0.2.2:8000 · real device on the "
+            "same Wi-Fi: http://<host-lan-ip>:8000, where `ipconfig getifaddr en0` prints the IP "
+            "(needs docker-compose.device.yml)"
+        )
     if settings.is_production and settings.dev_shared_ingest_key:
         # Refused at request time too, but failing at boot is better than failing per request:
         # a misconfiguration that looks like it works is worse than one that will not start.
         raise RuntimeError("TG_DEV_SHARED_INGEST_KEY must not be set in production")
     if not settings.operator_keys:
         log.warning("no TG_OPERATOR_API_KEYS configured — read endpoints will answer 503")
+    if not settings.provisioning_keys:
+        # A warning rather than a failure: `python -m app.cli issue-key` is still a complete way to
+        # provision, and a deployment that has already distributed its keys needs no endpoint. It is
+        # only in production with no shared key that the combination leaves nothing able to mint one.
+        log.warning(
+            "no TG_PROVISIONING_API_KEYS configured — key provisioning endpoints will answer 503; "
+            "installations can only be provisioned with `python -m app.cli issue-key`"
+        )
 
     tasks = [asyncio.create_task(_evict_rate_limit_buckets(app))]
     if settings.retention_purge_enabled:

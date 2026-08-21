@@ -138,8 +138,8 @@ defect was invisible until the first fix demanded a test for an error path.
 ```
 shared:   19 vectors valid, false-positive gate holds
 android:  74 tests (34 engine + 40 platform), 0 failures
-ios:      89 tests, 0 failures; iOS Simulator build succeeds
-backend:  119 tests, 0 failures, on SQLite and on real PostgreSQL 16
+ios:      126 tests, 0 failures; iOS Simulator build succeeds
+backend:  141 tests, 0 failures, on SQLite and on real PostgreSQL 16
 ```
 
 ## Known limitations, stated rather than hidden

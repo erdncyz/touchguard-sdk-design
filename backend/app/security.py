@@ -9,7 +9,10 @@ What it can do is bound the damage:
   alone;
 * a timestamp window plus a single-use nonce, so a captured request cannot be resent;
 * a separate operator credential for reads, so an extracted ingest key cannot read anyone's
-  history.
+  history;
+* a third, separate provisioning credential for minting ingest keys, held only by the integrator's
+  own backend, so neither an extracted ingest key nor the console's operator key can issue itself a
+  key for someone else's installation.
 
 Detecting a *forged but well-formed* `HUMAN` report is out of reach for any per-request check. That
 is handled statistically over time by the read endpoints — see `docs/backend.md`.
@@ -37,6 +40,7 @@ HEADER_TIMESTAMP = "X-TG-Timestamp"
 HEADER_NONCE = "X-TG-Nonce"
 HEADER_SIGNATURE = "X-TG-Signature"
 HEADER_OPERATOR = "X-TG-Operator-Key"
+HEADER_PROVISIONING = "X-TG-Provisioning-Key"
 
 
 def signing_string(timestamp_millis: int, nonce: str, body: bytes) -> str:
@@ -198,6 +202,35 @@ def require_operator(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="missing operator key")
     if not any(hmac.compare_digest(operator_key, candidate) for candidate in allowed):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid operator key")
+
+
+def require_provisioner(
+    provisioning_key: str | None = Header(default=None, alias=HEADER_PROVISIONING),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Authorize a key-provisioning endpoint.
+
+    A third credential, not the operator one. Minting an ingest key and reading behavioral history
+    are different privileges, and the caller is a different program: the integrator's own backend
+    calls this, while the operator key is held by a human in a browser. Sharing one credential
+    between them would mean the console's key can also mint ingest keys for any installation.
+
+    Closed unless configured, for the same reason as the read endpoints, plus one specific to this
+    endpoint: an existing deployment must not gain a key-minting surface merely by upgrading.
+    """
+    allowed = settings.provisioning_keys
+    if not allowed:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "no provisioning credential configured; set TG_PROVISIONING_API_KEYS to enable "
+                "key provisioning, or use `python -m app.cli issue-key`"
+            ),
+        )
+    if provisioning_key is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="missing provisioning key")
+    if not any(hmac.compare_digest(provisioning_key, candidate) for candidate in allowed):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid provisioning key")
 
 
 def client_ip(request: Request, trust_forwarded: bool) -> str:

@@ -34,6 +34,7 @@ from app.security import (
     HEADER_INSTALLATION,
     HEADER_NONCE,
     HEADER_OPERATOR,
+    HEADER_PROVISIONING,
     HEADER_SIGNATURE,
     HEADER_TIMESTAMP,
     sign,
@@ -41,6 +42,8 @@ from app.security import (
 
 SHARED_KEY = "test-shared-ingest-key"
 OPERATOR_KEY = "test-operator-key"
+#: Distinct from both of the above, which `Settings` enforces — the privilege separation is the point.
+PROVISIONING_KEY = "test-provisioning-key"
 
 
 def make_settings(**overrides: Any) -> Settings:
@@ -50,6 +53,7 @@ def make_settings(**overrides: Any) -> Settings:
         "require_https": False,
         "dev_shared_ingest_key": SHARED_KEY,
         "operator_api_keys": OPERATOR_KEY,
+        "provisioning_api_keys": PROVISIONING_KEY,
         # High enough that no ordinary test trips it; the rate-limit tests lower it explicitly.
         "rate_limit_per_ip_per_minute": 100_000,
         "rate_limit_per_installation_per_minute": 100_000,
@@ -104,6 +108,7 @@ class Api:
     client: TestClient
     secret: str = SHARED_KEY
     operator_key: str = OPERATOR_KEY
+    provisioning_key: str = PROVISIONING_KEY
     #: Every nonce this instance has minted, so a test can deliberately reuse one.
     nonces: list[str] = field(default_factory=list)
 
@@ -162,6 +167,26 @@ class Api:
         if operator:
             headers[HEADER_OPERATOR] = self.operator_key
         return self.client.delete(path, headers=headers, **kwargs)
+
+    # --- Provisioning: a different credential, so a different pair of helpers ------------------
+
+    def issue_key(self, installation_id: str | uuid.UUID, *, key: str | None | bool = None):
+        """`key=False` sends no credential at all; `None` sends the configured provisioning key."""
+        return self.client.post(
+            f"/v1/installations/{installation_id}/key",
+            headers=self._provisioning_headers(key),
+        )
+
+    def revoke_key(self, installation_id: str | uuid.UUID, *, key: str | None | bool = None):
+        return self.client.delete(
+            f"/v1/installations/{installation_id}/key",
+            headers=self._provisioning_headers(key),
+        )
+
+    def _provisioning_headers(self, key: str | None | bool) -> dict[str, str]:
+        if key is False:
+            return {}
+        return {HEADER_PROVISIONING: key if isinstance(key, str) else self.provisioning_key}
 
 
 @pytest.fixture
