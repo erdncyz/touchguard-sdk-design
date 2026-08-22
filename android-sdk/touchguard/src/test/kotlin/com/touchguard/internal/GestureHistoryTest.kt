@@ -43,7 +43,7 @@ class GestureHistoryTest {
         assertEquals("lifetime count is not capped by capacity", 25L, history.totalObserved)
 
         val kept = history.snapshot()
-        // Oldest-first order preserved, and the retained window is the most recent one.
+
         assertEquals(gestures[15].tStart, kept.first().tStart, 0.0)
         assertEquals(gestures[24].tStart, kept.last().tStart, 0.0)
     }
@@ -94,7 +94,7 @@ class GestureHistoryTest {
 
     @Test
     fun `concurrent appends and snapshots neither lose gestures nor throw`() {
-        // Models the real threading: the UI thread appends while the analysis thread reads.
+
         val history = GestureHistory(capacity = 100)
         val gestures = taps(200)
         val start = CountDownLatch(1)
@@ -116,7 +116,7 @@ class GestureHistoryTest {
                 start.await()
                 repeat(500) {
                     val snapshot = history.snapshot()
-                    // Reading every element proves the copy is not a live view of the deque.
+
                     snapshot.forEach { g -> g.sampleCount }
                 }
             } catch (t: Throwable) {

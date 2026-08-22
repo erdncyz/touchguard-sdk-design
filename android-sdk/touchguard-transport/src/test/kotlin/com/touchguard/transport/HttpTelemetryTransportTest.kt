@@ -10,10 +10,6 @@ import org.junit.Test
 
 class HttpTelemetryTransportTest {
 
-    // --------------------------------------------------------------------------------------------
-    // Signing
-    // --------------------------------------------------------------------------------------------
-
     /**
      * A fixed vector produced by the *backend's* `app.security.sign`, not by this implementation.
      *
@@ -45,8 +41,7 @@ class HttpTelemetryTransportTest {
         val request = sender.lastRequest!!
         val timestamp = request.headers["X-TG-Timestamp"]!!.toLong()
         val nonce = request.headers["X-TG-Nonce"]!!
-        // Re-derived from the body that was actually transmitted, so a transport that signed one
-        // serialization and sent another would fail here.
+
         assertEquals(
             HttpTelemetryTransport.sign(request.body, timestamp, nonce, "the-key"),
             request.headers["X-TG-Signature"],
@@ -65,7 +60,7 @@ class HttpTelemetryTransportTest {
         assertEquals("application/json", request.headers["Content-Type"])
         assertNotNull(request.headers["X-TG-Timestamp"])
         assertNotNull(request.headers["X-TG-Nonce"])
-        // The header and the body must agree, or ingest answers 400 on the mismatch check.
+
         assertEquals(Payloads.INSTALLATION_ID, request.headers["X-TG-Installation"])
         assertTrue(String(request.body).contains("\"installationId\":\"${Payloads.INSTALLATION_ID}\""))
     }
@@ -95,10 +90,6 @@ class HttpTelemetryTransportTest {
         assertTrue(sender.requests[0].headers["X-TG-Nonce"] != sender.requests[1].headers["X-TG-Nonce"])
     }
 
-    // --------------------------------------------------------------------------------------------
-    // Transport-level policy
-    // --------------------------------------------------------------------------------------------
-
     @Test
     fun `plaintext http is refused by default`() = runTest {
         val sender = FakeSender()
@@ -106,8 +97,6 @@ class HttpTelemetryTransportTest {
             configuration("http://192.168.1.10:8000"), FakeKeyProvider(), sender,
         )
 
-        // Refused locally rather than sent and hoped about: telemetry over http can be rewritten in
-        // flight, and an attacker rewriting AUTOMATION to HUMAN defeats the whole feature.
         assertFalse(transport.send(Payloads.strict()))
         assertEquals(0, sender.requestCount)
     }
@@ -143,7 +132,6 @@ class HttpTelemetryTransportTest {
             sender,
         )
 
-        // Unsigned traffic is pointless — ingest would refuse it — so nothing is sent at all.
         assertFalse(transport.send(Payloads.strict()))
         assertEquals(0, sender.requestCount)
     }
@@ -156,10 +144,6 @@ class HttpTelemetryTransportTest {
         assertFalse(transport.send(Payloads.strict()))
         assertEquals(1, sender.requestCount)
     }
-
-    // --------------------------------------------------------------------------------------------
-    // The rate gate
-    // --------------------------------------------------------------------------------------------
 
     @Test
     fun `reports are not sent more often than the configured interval`() = runTest {
@@ -205,7 +189,7 @@ class HttpTelemetryTransportTest {
         )
 
         assertFalse(transport.send(Payloads.strict()))
-        // Past the ordinary interval, but well inside the window the server asked for.
+
         clock += 30_000
         assertFalse(transport.send(Payloads.strict()))
         assertEquals(1, sender.requestCount)
@@ -218,15 +202,10 @@ class HttpTelemetryTransportTest {
     @Test
     fun `retry-after is parsed only in the delta-seconds form`() {
         assertEquals(60.0, HttpResponse(429, headers = mapOf("Retry-After" to " 60 ")).retryAfterSeconds!!, 0.0)
-        // The HTTP-date form is legal but the backend never sends it; guessing at it would be worse
-        // than falling back to the configured interval.
+
         assertNull(HttpResponse(429, headers = mapOf("Retry-After" to "Wed, 21 Oct 2026 07:28:00 GMT")).retryAfterSeconds)
         assertNull(HttpResponse(429).retryAfterSeconds)
     }
-
-    // --------------------------------------------------------------------------------------------
-    // Key lifecycle
-    // --------------------------------------------------------------------------------------------
 
     /**
      * A server-side rotation cannot notify the device, so a 401 is the only signal that a cached key
@@ -279,7 +258,6 @@ class HttpTelemetryTransportTest {
         val keys = FakeKeyProvider()
         val transport = HttpTelemetryTransport(configuration(), keys, sender)
 
-        // A retry would send the same bytes and fail the same way, and the key is not the problem.
         assertFalse(transport.send(Payloads.strict()))
         assertEquals(1, sender.requestCount)
         assertEquals(0, keys.discards)

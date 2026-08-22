@@ -25,8 +25,7 @@ enum Log {
 
     static func d(_ message: String) {
         guard flag.value else { return }
-        // Explicitly `public` interpolation: these strings are constructed by the SDK and contain
-        // no behavioral data, so redacting them would only make debugging harder.
+
         logger.debug("\(message, privacy: .public)")
     }
 

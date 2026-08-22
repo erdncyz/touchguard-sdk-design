@@ -20,21 +20,17 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 
-
 @dataclass
 class _Bucket:
     tokens: float
     updated_at: float
 
-
 @dataclass
 class RateLimitDecision:
     allowed: bool
-    #: Seconds until the next token, for `Retry-After`. Rounded up: a client that retries at
-    #: exactly the boundary should not be refused again.
+
     retry_after: int = 0
     scope: str = ""
-
 
 @dataclass
 class RateLimiter:

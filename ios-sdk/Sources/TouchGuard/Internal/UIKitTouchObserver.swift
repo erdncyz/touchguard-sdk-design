@@ -92,9 +92,7 @@ final class UIKitTouchObserver: NSObject, TouchObserving, @unchecked Sendable {
         for name in names {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 // The notification's `object` is the new window, but a `Notification` cannot cross
-                // into a `@MainActor` closure under strict concurrency — and rescanning is both
-                // cheap (a handful of windows) and more robust, since it also picks up a window
-                // that appeared without a notification we observe.
+
                 MainActor.assumeIsolated {
                     guard let self, self.running else { return }
                     self.attachToVisibleWindows()
@@ -127,8 +125,7 @@ final class UIKitTouchObserver: NSObject, TouchObserving, @unchecked Sendable {
     @MainActor
     private func attach(to window: UIWindow) {
         let key = ObjectIdentifier(window)
-        // Prune entries whose window has gone, so the dictionary cannot grow across a long session
-        // of presented-and-dismissed windows.
+
         attached = attached.filter { $0.value.window != nil }
         guard attached[key] == nil else { return }
 
@@ -139,8 +136,6 @@ final class UIKitTouchObserver: NSObject, TouchObserving, @unchecked Sendable {
         attached[key] = WeakWindow(window: window, recognizer: recognizer)
         Log.d("observing a window (\(attached.count) total)")
     }
-
-    // MARK: - Sample construction
 
     @MainActor
     private func record(_ touch: UITouch, _ phase: TouchPhase, in window: UIWindow) {
@@ -157,17 +152,12 @@ final class UIKitTouchObserver: NSObject, TouchObserving, @unchecked Sendable {
         }
         if phase == .up || phase == .cancel {
             pointerIds.removeValue(forKey: key)
-            // Reset the counter once no touch is down, so ids stay small over a long session.
+
             if pointerIds.isEmpty { nextPointerId = 0 }
         }
 
-        // `UITouch.timestamp` is seconds since boot on a monotonic base. It is passed through
-        // absolute; the collector rebases it against the session origin, exactly as the Android
-        // collector rebases `MotionEvent.getEventTime`.
         let t = touch.timestamp
 
-        // Screen coordinates in points, so they are comparable with the screen geometry the device
-        // provider reports. A window's own space would shift under a split-screen presentation.
         let inWindow = touch.location(in: nil)
         let onScreen = window.convert(inWindow, to: nil as UIWindow?)
 
@@ -241,7 +231,7 @@ private final class PassiveTouchRecognizer: UIGestureRecognizer, UIGestureRecogn
     init(sink: @escaping @MainActor (UITouch, TouchPhase) -> Void) {
         self.sink = sink
         super.init(target: nil, action: nil)
-        // Never swallow anything. Without these, a host app's buttons would start missing taps.
+
         cancelsTouchesInView = false
         delaysTouchesBegan = false
         delaysTouchesEnded = false
@@ -250,9 +240,7 @@ private final class PassiveTouchRecognizer: UIGestureRecognizer, UIGestureRecogn
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         emit(touches, .down)
-        // `state` is intentionally not assigned, here or anywhere. A recognizer left in `.possible`
-        // observes the whole sequence and then resets, without ever competing with the host's own
-        // recognizers. Setting `.failed` would stop delivery; setting `.began` would cancel theirs.
+
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -268,14 +256,12 @@ private final class PassiveTouchRecognizer: UIGestureRecognizer, UIGestureRecogn
     }
 
     private func emit(_ touches: Set<UITouch>, _ phase: TouchPhase) {
-        // Sorted by timestamp so multi-touch samples reach the engine in the order they occurred,
-        // rather than in `Set` iteration order, which is unspecified and would scramble intervals.
+
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             sink(touch, phase)
         }
     }
 
-    // Yield to everything. The SDK must be invisible to the host's gesture handling.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer

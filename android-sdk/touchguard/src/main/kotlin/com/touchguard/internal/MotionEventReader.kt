@@ -37,13 +37,12 @@ internal object MotionEventReader {
             MotionEvent.ACTION_MOVE -> TouchPhase.MOVE
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> TouchPhase.UP
             MotionEvent.ACTION_CANCEL -> TouchPhase.CANCEL
-            // ACTION_SCROLL, ACTION_HOVER_*, ACTION_BUTTON_* and friends are not touches on the
-            // screen and carry no behavioral information about a finger. Ignored outright.
+
             else -> return
         }
 
         if (phase == TouchPhase.MOVE) {
-            // Historical positions first: they happened before the current one.
+
             val historySize = event.historySize
             val pointerCount = event.pointerCount
             for (h in 0 until historySize) {
@@ -72,8 +71,6 @@ internal object MotionEventReader {
             return
         }
 
-        // DOWN, UP and CANCEL concern exactly one pointer: the one named by the action index.
-        // Emitting all pointers here would fabricate duplicate downs for fingers already tracked.
         val index = if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL) {
             0
         } else {

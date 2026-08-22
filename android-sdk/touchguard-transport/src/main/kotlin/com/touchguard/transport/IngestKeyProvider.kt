@@ -35,8 +35,7 @@ public interface IngestKeyProvider {
 
 /** Raised when a host's fetch returned nothing usable. A host's own fetch throws whatever it likes. */
 public class EmptyIngestKeyException : IllegalStateException(
-    // Treated as an error rather than cached: an empty HMAC key would sign every request
-    // identically and fail every one of them, which looks like a server problem and is not.
+
     "the ingest key fetch returned an empty string",
 )
 
@@ -81,15 +80,13 @@ public class CachingIngestKeyProvider(
         store.key(installationId)?.takeIf { it.isNotEmpty() }?.let { return it }
 
         return gate.withLock {
-            // Re-checked inside the lock: whoever held it before us may have just stored the key,
-            // in which case there is nothing left to fetch.
+
             store.key(installationId)?.takeIf { it.isNotEmpty() }?.let { return@withLock it }
 
             val fetched = fetch(installationId)
             if (fetched.isEmpty()) throw EmptyIngestKeyException()
             if (!store.setKey(installationId, fetched)) {
-                // Not fatal: the key works for this process, it just has to be re-fetched next
-                // launch. Reported because it turns one request per install into one per launch.
+
                 TransportLog.w("ingest key could not be stored; it is memory-only for this process")
             }
             fetched
@@ -101,10 +98,6 @@ public class CachingIngestKeyProvider(
         TransportLog.d("discarded the stored ingest key; the next report will fetch a fresh one")
     }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Storage
-// ------------------------------------------------------------------------------------------------
 
 /**
  * Where a fetched key is kept between reports.
@@ -183,7 +176,7 @@ public class EncryptedPrefsIngestKeyStore(
         val target = prefs ?: return memory?.setKey(installationId, key) ?: false
         return try {
             // commit, not apply: the caller's return value is a durability claim, and `apply` is
-            // asynchronous — it would report success before the bytes existed.
+
             target.edit().putString(installationId, key).commit()
         } catch (t: Throwable) {
             TransportLog.w("could not persist the ingest key", t)
@@ -218,7 +211,7 @@ public class InMemoryIngestKeyStore : IngestKeyStore {
 
     override fun setKey(installationId: String, key: String): Boolean {
         synchronized(keys) { keys[installationId] = key }
-        return false // memory-only: honest about not being durable
+        return false
     }
 
     override fun removeKey(installationId: String) {

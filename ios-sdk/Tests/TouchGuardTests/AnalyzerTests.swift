@@ -60,8 +60,7 @@ final class AnalyzerTests: XCTestCase {
     }
 
     func testTheSameInputWithAccessibilityActiveIsNotCalledAutomation() {
-        // A person driving the app with Switch Control produces exactly this event shape. The verdict
-        // must retreat to `.unknown` rather than accuse them.
+
         let analyzer = Analyzer(history: history(fixedTaps(24)), clock: FakeClock(uptime: 0))
 
         let result = analyzer.evaluateNow(
@@ -82,8 +81,7 @@ final class AnalyzerTests: XCTestCase {
     }
 
     func testAnUnknownScreenSizeDoesNotRaiseRisk() {
-        // Absence of a feature must never look like guilt: with no geometry the spatial signals
-        // report UNAVAILABLE and their weight is renormalized away.
+
         let analyzer = Analyzer(history: history(fixedTaps(24)), clock: FakeClock(uptime: 0))
 
         let withScreen = analyzer.evaluateNow(
@@ -139,7 +137,6 @@ final class AnalyzerTests: XCTestCase {
         XCTAssertEqual(fixed.automationThreshold, 0.75)
         XCTAssertEqual(fixed.minimumConfidence, 0.60)
 
-        // And the repaired config still runs.
         let analyzer = Analyzer(history: history(fixedTaps(24)), clock: FakeClock(uptime: 0))
         let result = analyzer.evaluateNow(screen: screen, config: fixed, accessibilityActive: false)
         XCTAssertEqual(result.classification, .automation)

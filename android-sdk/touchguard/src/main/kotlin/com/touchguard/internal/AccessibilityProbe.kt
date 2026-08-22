@@ -70,9 +70,7 @@ internal class AccessibilityProbe(context: Context) {
     fun refresh() {
         active = try {
             val m = manager ?: return
-            // Touch exploration is the strongest indicator, because it is exactly the mode that
-            // rewrites how touches are delivered. The service list catches the rest: Switch
-            // Access and gesture-based tools that request the ability to perform actions.
+
             if (m.isTouchExplorationEnabled) {
                 true
             } else {
@@ -82,8 +80,7 @@ internal class AccessibilityProbe(context: Context) {
                 !services.isNullOrEmpty()
             }
         } catch (t: Throwable) {
-            // Fail toward protecting the user: if we cannot tell, assume nothing and report
-            // false, because reporting true would raise the gesture requirement for everyone.
+
             Log.w("accessibility state unreadable", t)
             false
         }

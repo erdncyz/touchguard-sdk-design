@@ -67,7 +67,6 @@ class PrivacyModeTest {
     fun `strict mode sends the verdict and withholds the behavioral aggregates`() {
         val p = payload(PrivacyMode.STRICT)
 
-        // The verdict and the identities it belongs to: this is the product.
         assertEquals(TouchClassification.AUTOMATION, p.classification)
         assertEquals(0.91, p.automationScore, 0.0)
         assertEquals(0.83, p.confidence, 0.0)
@@ -77,7 +76,6 @@ class PrivacyModeTest {
         assertEquals("PAYMENT_CONFIRM", p.action)
         assertEquals("SM-G991B", p.device.model)
 
-        // The behavioral detail: withheld.
         assertNull("per-signal risk is behavioral; STRICT withholds it", p.signals)
         assertNull(p.gestureTypeCounts)
         assertNull(p.contextFlags)
@@ -90,7 +88,7 @@ class PrivacyModeTest {
         assertNotNull(p.signals)
         assertEquals(5, p.signals!!.size)
         assertEquals(0.87, p.signals["repetition"]!!.value!!, 0.0)
-        // Availability travels with the value, so a null reads as "not measured", not "no risk".
+
         assertEquals(Availability.UNAVAILABLE, p.signals["trajectory"]!!.availability)
         assertNull(p.signals["trajectory"]!!.value)
         assertEquals(mapOf("TAP" to 24), p.gestureTypeCounts)
@@ -109,17 +107,14 @@ class PrivacyModeTest {
     @Test
     fun `the client timestamp is carried but is not the authority`() {
         val p = payload(PrivacyMode.STRICT)
-        // Present for correlation only. The backend records its own receive time separately and
-        // never reconciles the two, because a client clock is attacker-settable.
+
         assertEquals(1_700_000_000_000L, p.clientTimestamp)
         assertEquals(1_699_999_000_000L, p.sessionStartedAt)
     }
 
     @Test
     fun `the payload type cannot express raw touch data`() {
-        // A structural check on the privacy guarantee: no property of the payload, at any depth,
-        // is named after a coordinate, a pressure reading or a path. If someone adds one, this
-        // fails and the reviewer has to justify it.
+
         val forbidden = listOf(
             "x", "y", "coordinate", "coordinates", "pressure", "path", "paths", "trajectoryPoints",
             "samples", "touches", "positions", "times", "timestamps", "major", "minor",
@@ -142,7 +137,7 @@ class PrivacyModeTest {
 
     @Test
     fun `device info cannot express any forbidden identifier`() {
-        // The §14 blacklist, asserted against the type rather than against a promise.
+
         val forbidden = listOf(
             "imei", "imsi", "meid", "simSerial", "iccid", "macAddress", "mac", "ssid", "bssid",
             "bluetoothAddress", "phoneNumber", "msisdn", "advertisingId", "gaid", "idfa", "aaid",

@@ -42,7 +42,6 @@ from .security import (
     sign,
 )
 
-
 def issue_key(db: DbSession, installation_id: uuid.UUID, secret: str | None = None) -> str:
     """Mint or rotate an installation's ingest key. Returns the secret — the only time it is shown.
 
@@ -60,7 +59,6 @@ def issue_key(db: DbSession, installation_id: uuid.UUID, secret: str | None = No
     db.commit()
     return secret
 
-
 def revoke_key(db: DbSession, installation_id: uuid.UUID) -> bool:
     row = db.get(InstallationKey, installation_id)
     if row is None:
@@ -68,7 +66,6 @@ def revoke_key(db: DbSession, installation_id: uuid.UUID) -> bool:
     row.revoked_at = datetime.now(UTC)
     db.commit()
     return True
-
 
 def _cmd_issue_key(args: argparse.Namespace) -> int:
     with get_sessionmaker()() as db:
@@ -80,7 +77,6 @@ def _cmd_issue_key(args: argparse.Namespace) -> int:
     )
     return 0
 
-
 def _cmd_revoke_key(args: argparse.Namespace) -> int:
     with get_sessionmaker()() as db:
         found = revoke_key(db, uuid.UUID(args.installation_id))
@@ -89,7 +85,6 @@ def _cmd_revoke_key(args: argparse.Namespace) -> int:
         return 1
     print(f"revoked {args.installation_id}")
     return 0
-
 
 def _cmd_purge(args: argparse.Namespace) -> int:
     settings = get_settings()
@@ -110,7 +105,6 @@ def _cmd_purge(args: argparse.Namespace) -> int:
     )
     return 0
 
-
 def _cmd_sign(args: argparse.Namespace) -> int:
     """Print the four headers for a signed request, so the quickstart curl is copy-pasteable."""
     body = Path(args.body).read_bytes()
@@ -126,8 +120,6 @@ def _cmd_sign(args: argparse.Namespace) -> int:
     nonce = args.nonce or uuid.uuid4().hex
     signature = sign(args.secret, timestamp, nonce, body)
 
-    # One line, not four: this way the output works both pasted into a curl command and captured
-    # with `HDRS=$(... sign ...)`, where embedded newlines would each be read as a separate word.
     print(
         " ".join(
             f"-H '{name}: {value}'"
@@ -140,7 +132,6 @@ def _cmd_sign(args: argparse.Namespace) -> int:
         )
     )
     return 0
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="app.cli", description=__doc__)
@@ -168,14 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
-
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command != "sign":
-        # `sign` is pure crypto over a local file and must work with no database reachable.
+
         init_engine(get_settings())
     return args.func(args)
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

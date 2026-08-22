@@ -86,7 +86,7 @@ internal class Analyzer(
         lastResult = null
         lastRunAt = 0
         lastDurationMillis = 0
-        // A new session's first analysis must not inherit the previous session's throttle.
+
         hasRun = false
     }
 }

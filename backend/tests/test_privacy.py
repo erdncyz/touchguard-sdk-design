@@ -15,7 +15,6 @@ from app.schemas import TelemetryIn
 
 from .conftest import balanced_payload, payload
 
-#: §14. None of these may appear as a column anywhere, under any spelling.
 FORBIDDEN_IDENTIFIERS = (
     "imei",
     "imsi",
@@ -56,8 +55,6 @@ FORBIDDEN_IDENTIFIERS = (
     "email",
 )
 
-#: §78, §80. Raw behavioral detail belongs in a bounded in-memory buffer on the device and nowhere
-#: else — not on the wire, not in a column.
 FORBIDDEN_RAW_TOUCH = (
     "raw_x",
     "raw_y",
@@ -75,10 +72,6 @@ FORBIDDEN_RAW_TOUCH = (
     "samples",
     "gesture_path",
 )
-# Note what is deliberately *not* on that list: `gesture_count` and `total_gestures_observed` are
-# counts, and `client_timestamp` is one instant. Aggregates of that shape are the whole point; only
-# per-touch series are forbidden.
-
 
 def _all_column_names() -> set[str]:
     return {
@@ -86,7 +79,6 @@ def _all_column_names() -> set[str]:
         for table in Base.metadata.tables.values()
         for column in table.columns
     }
-
 
 def test_no_table_has_a_column_for_a_forbidden_identifier():
     offenders = [
@@ -97,7 +89,6 @@ def test_no_table_has_a_column_for_a_forbidden_identifier():
     ]
     assert offenders == [], f"forbidden identifier columns: {offenders}"
 
-
 def test_no_table_has_a_column_for_raw_touch_data():
     offenders = [
         name
@@ -106,7 +97,6 @@ def test_no_table_has_a_column_for_raw_touch_data():
         if needle in name.split(".", 1)[1].lower()
     ]
     assert offenders == [], f"raw-touch columns: {offenders}"
-
 
 def test_the_wire_format_cannot_express_a_forbidden_field():
     names = set()
@@ -124,10 +114,8 @@ def test_the_wire_format_cannot_express_a_forbidden_field():
     for needle in FORBIDDEN_IDENTIFIERS + FORBIDDEN_RAW_TOUCH:
         assert not any(needle in name for name in lowered), f"{needle} is expressible on the wire"
 
-
 def test_every_ingest_model_forbids_unknown_fields():
-    # The strictness is the guarantee in executable form: a permissive parser would make it
-    # advisory, and an `x` array would land in a column nobody reads.
+
     for model in (
         schemas.TelemetryIn,
         schemas.DeviceInfoIn,
@@ -138,10 +126,8 @@ def test_every_ingest_model_forbids_unknown_fields():
     ):
         assert model.model_config.get("extra") == "forbid", model.__name__
 
-
 def test_a_payload_carrying_raw_touch_data_cannot_be_parsed_at_all():
-    # Not "is stripped" — is rejected. Parsing then discarding would mean the data existed in the
-    # process, in logs, in a traceback.
+
     for field, value in (
         ("x", [0.1, 0.2]),
         ("y", [0.4, 0.5]),
@@ -159,9 +145,8 @@ def test_a_payload_carrying_raw_touch_data_cannot_be_parsed_at_all():
             continue
         raise AssertionError(f"{field} was accepted")
 
-
 def test_strict_mode_is_the_only_mode_that_can_be_claimed_without_detail(api, db_session):
-    # STRICT is the SDK's production default (§76), and what lands is only the aggregate verdict.
+
     api.post(payload())
     from sqlalchemy import select
 
@@ -172,11 +157,10 @@ def test_strict_mode_is_the_only_mode_that_can_be_claimed_without_detail(api, db
     assert stored["signals"] is None
     assert stored["gesture_type_counts"] is None
     assert stored["context_flags"] is None
-    # And what *is* stored is four aggregate numbers plus the whitelist — nothing per-gesture.
+
     assert stored["automation_score"] is not None
     assert stored["confidence"] is not None
     assert stored["gesture_count"] == 14
-
 
 def test_balanced_mode_adds_only_irreversible_aggregates(api, db_session):
     api.post(balanced_payload())
@@ -185,23 +169,20 @@ def test_balanced_mode_adds_only_irreversible_aggregates(api, db_session):
     from app.models import AnalysisResult
 
     row = db_session.scalars(select(AnalysisResult)).one()
-    # Five bounded scalars and an availability each. Nothing here can reconstruct a gesture: there
-    # is no ordering, no geometry and no timing left in the representation.
+
     assert set(row.signals) <= {"timing", "repetition", "trajectory", "coordinate", "environment"}
     for signal in row.signals.values():
         assert set(signal) <= {"value", "availability"}
         if "value" in signal:
             assert 0.0 <= signal["value"] <= 1.0
 
-
 def test_the_response_to_an_ingest_reveals_no_verdict(api):
     body = api.post(payload(classification="AUTOMATION", automation_score=0.97)).json()
-    # §52: a client that can be patched must not be handed an oracle to tune against.
+
     serialized = json.dumps(body).lower()
     assert "automation" not in serialized
     assert "0.97" not in serialized
     assert set(body) == {"status", "receivedAt"}
-
 
 def test_the_ingest_log_line_carries_no_user_id(api, caplog):
     import logging
@@ -211,5 +192,5 @@ def test_the_ingest_log_line_carries_no_user_id(api, caplog):
 
     assert caplog.records, "expected an ingest log line"
     joined = " ".join(record.getMessage() for record in caplog.records)
-    # A log line is a copy of the data with weaker access control than the table it came from.
+
     assert "user_with_a_distinctive_id" not in joined

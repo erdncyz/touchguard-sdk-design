@@ -20,12 +20,12 @@ final class VectorParityTests: XCTestCase {
         if let override = ProcessInfo.processInfo.environment["TOUCHGUARD_VECTORS"] {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        // .../touchguard/ios-sdk/Tests/TouchGuardCoreTests/VectorParityTests.swift
+
         return URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // TouchGuardCoreTests
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // ios-sdk
-            .deletingLastPathComponent()   // touchguard
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("shared/test-vectors", isDirectory: true)
     }
 

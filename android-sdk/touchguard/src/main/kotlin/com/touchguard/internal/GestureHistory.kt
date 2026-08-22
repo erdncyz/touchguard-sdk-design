@@ -34,8 +34,7 @@ internal class GestureHistory(@Volatile var capacity: Int) {
         synchronized(lock) {
             buffer.addLast(gesture)
             observed++
-            // Samples are counted in noteSample() as they arrive, including those belonging to a
-            // gesture that is still open, so they are deliberately not counted again here.
+
             val max = if (capacity > 0) capacity else 1
             while (buffer.size > max) buffer.removeFirst()
         }

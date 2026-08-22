@@ -42,7 +42,6 @@ HEADER_NONCE = "X-TG-Nonce"
 HEADER_SIGNATURE = "X-TG-Signature"
 HEADER_PROVISIONING = "X-TG-Provisioning-Key"
 
-
 def signing_string(timestamp_millis: int, nonce: str, body: bytes) -> str:
     """`timestamp.nonce.sha256(body)`.
 
@@ -52,7 +51,6 @@ def signing_string(timestamp_millis: int, nonce: str, body: bytes) -> str:
     """
     return f"{timestamp_millis}.{nonce}.{hashlib.sha256(body).hexdigest()}"
 
-
 def sign(secret: str, timestamp_millis: int, nonce: str, body: bytes) -> str:
     return hmac.new(
         secret.encode("utf-8"),
@@ -60,10 +58,8 @@ def sign(secret: str, timestamp_millis: int, nonce: str, body: bytes) -> str:
         hashlib.sha256,
     ).hexdigest()
 
-
 def generate_secret() -> str:
     return secrets.token_hex(32)
-
 
 @dataclass(frozen=True)
 class AuthenticatedIngest:
@@ -73,7 +69,6 @@ class AuthenticatedIngest:
     body: bytes
     body_sha256: str
 
-
 class IngestAuthenticator:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -82,9 +77,7 @@ class IngestAuthenticator:
         row = db.get(InstallationKey, installation_id)
         if row is not None and row.revoked_at is None:
             return row.secret
-        # No per-installation key. A shared development key is honoured only if one is configured;
-        # it exists so the sample apps and the test suite can talk to a local backend, and it is
-        # refused outright in production because one key for the fleet is not a key.
+
         shared = self._settings.dev_shared_ingest_key
         if shared:
             if self._settings.is_production:
@@ -129,8 +122,7 @@ class IngestAuthenticator:
 
         skew = abs((now - datetime.fromtimestamp(timestamp_millis / 1000, tz=UTC)).total_seconds())
         if skew > self._settings.replay_window_seconds:
-            # Checked before the signature: a stale request is refused without spending a HMAC, and
-            # the answer is the same either way.
+
             raise HTTPException(
                 status.HTTP_401_UNAUTHORIZED,
                 detail="timestamp outside the replay window",
@@ -138,16 +130,13 @@ class IngestAuthenticator:
 
         secret = self.resolve_secret(db, installation_id)
         if secret is None:
-            # Same status and shape as a bad signature: whether an installation is provisioned is
-            # not something an unauthenticated caller gets to enumerate.
+
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid signature")
 
         expected = sign(secret, timestamp_millis, nonce_header, body)
         if not hmac.compare_digest(expected, signature_header.strip().lower()):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid signature")
 
-        # Only now is the nonce spent. Recording it before verifying would let anyone burn an
-        # honest client's nonces with unsigned traffic.
         self.consume_nonce(db, installation_id, nonce_header, now)
 
         return AuthenticatedIngest(
@@ -170,8 +159,7 @@ class IngestAuthenticator:
         )
         db.add(record)
         try:
-            # Flushed immediately so the uniqueness constraint — not a prior SELECT — is what
-            # decides. Two concurrent replays of the same capture cannot both pass.
+
             db.flush()
         except IntegrityError as exc:
             db.rollback()
@@ -180,7 +168,6 @@ class IngestAuthenticator:
     def evict_expired_nonces(self, db: DbSession, now: datetime) -> int:
         result = db.execute(delete(RequestNonce).where(RequestNonce.expires_at < now))
         return result.rowcount or 0
-
 
 def require_provisioner(
     provisioning_key: str | None = Header(default=None, alias=HEADER_PROVISIONING),
@@ -210,11 +197,10 @@ def require_provisioner(
     if not any(hmac.compare_digest(provisioning_key, candidate) for candidate in allowed):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid provisioning key")
 
-
 def client_ip(request: Request, trust_forwarded: bool) -> str:
     if trust_forwarded:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
-            # Left-most entry is the original client; the rest are proxies.
+
             return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"

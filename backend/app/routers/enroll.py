@@ -71,7 +71,6 @@ _ALREADY_ENROLLED = (
     "this installation has already enrolled; a key is issued once and is never readable again"
 )
 
-
 @router.post(
     "/installations/{installation_id}/enroll",
     response_model=IngestKeyEnrolled,
@@ -94,9 +93,6 @@ def enroll_installation(
             ),
         )
 
-    # Per IP, sharing the ingest limiter — the same bucket `provision.py` uses. This is the one
-    # endpoint an anonymous caller can reach that writes credential material, so the cap is what
-    # keeps "enroll a million invented ids" from being free.
     decision = request.app.state.limiters["ip"].check(
         client_ip(request, settings.trust_forwarded_proto), request.app.state.clock()
     )
@@ -114,16 +110,12 @@ def enroll_installation(
     secret = generate_secret()
     db.add(InstallationKey(installation_id=installation_id, secret=secret, created_at=now))
     try:
-        # Flush inside the handler so the primary key decides the race. Two enrollments of one id
-        # arriving together both read no row; without this the loser would surface as a 500 from the
-        # commit in `get_db`, after the winner's secret had already been sent.
+
         db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, detail=_ALREADY_ENROLLED) from None
 
-    # The secret is never logged. The id and the address are, because an anonymous write is exactly
-    # what an operator needs to be able to audit and to spot being driven from one host.
     log.info(
         "self-enrolled ingest key installation=%s ip=%s",
         installation_id,

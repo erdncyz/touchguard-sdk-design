@@ -86,7 +86,7 @@ final class Analyzer: @unchecked Sendable {
         lastResult = nil
         lastRunAt = 0
         lastDuration = 0
-        // A new session's first analysis must not inherit the previous session's throttle.
+
         hasRun = false
         lock.unlock()
     }

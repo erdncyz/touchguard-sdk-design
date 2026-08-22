@@ -13,10 +13,9 @@ struct TouchGuardExampleApp: App {
     init() {
         TouchGuard.shared.initialize(TouchGuardConfig(
             privacyMode: .strict,
-            // Faster than the 250 ms default so the demo feels live while you drag.
+
             analysisMinIntervalMillis: 120,
-            // The dashboard reads debugSnapshot(), which is gated on this flag. Leave it off in a
-            // real release build: the snapshot contains behavioral detail.
+
             debugLogging: true
         ))
         TouchGuard.shared.start()

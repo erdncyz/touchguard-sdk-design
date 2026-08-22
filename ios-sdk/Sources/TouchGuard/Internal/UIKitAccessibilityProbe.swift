@@ -36,9 +36,7 @@ final class UIKitAccessibilityProbe: AccessibilityProbing, @unchecked Sendable {
     func start() {
         refresh()
         let center = NotificationCenter.default
-        // Exactly the three services that change how touches are *delivered*. Display-only settings
-        // (larger text, reduce motion, bold text) are deliberately not observed: they say something
-        // about the person and nothing about the input stream.
+
         let names: [Notification.Name] = [
             UIAccessibility.voiceOverStatusDidChangeNotification,
             UIAccessibility.switchControlStatusDidChangeNotification,

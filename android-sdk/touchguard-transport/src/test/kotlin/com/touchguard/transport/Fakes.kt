@@ -28,8 +28,7 @@ internal class FakeSender(
     override suspend fun send(request: HttpRequest): HttpResponse {
         requests += request
         throwOnSend?.let { throw it }
-        // The last scripted response repeats, so a test that only cares about the first answer does
-        // not have to pad the list.
+
         return if (responses.size > 1) responses.removeAt(0) else responses.first()
     }
 

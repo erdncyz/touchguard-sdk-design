@@ -30,13 +30,10 @@ class PerformanceTest {
 
     private val screen = ScreenGeometry(1080, 2400)
 
-    // ---- the touch path ---------------------------------------------------------------------
-
     @Test
     fun `per-sample cost on the touch path stays in microseconds`() {
         val samples = swipeSamples(count = 40_000)
 
-        // Warm up: the first thousands of iterations measure the JIT, not the code.
         feed(samples)
         feed(samples)
 
@@ -50,8 +47,6 @@ class PerformanceTest {
                 "→ ${"%.3f".format(perSampleNanos / 1000)} µs/sample, $gestures gestures built",
         )
 
-        // 4.16 ms is one frame at 240 Hz input. Using 1 % of it is the target; 10 % is the failure
-        // line, which still leaves the host 90 % of the budget it actually needs.
         assertTrue(
             "per-sample cost ${perSampleNanos / 1000} µs exceeds 10 % of a 240 Hz sample interval",
             perSampleNanos < 416_000.0 / 1000,
@@ -78,16 +73,8 @@ class PerformanceTest {
         val perSample = allocated.toDouble() / samples.size
         println("touch path: ${"%.1f".format(perSample)} bytes allocated per sample")
 
-        // Not zero, and claiming zero would be a lie: each sample is appended to the open
-        // gesture's growable coordinate arrays, and every ~200 samples one Gesture object is
-        // handed to the history buffer. What matters is that the cost is a handful of doubles
-        // with amortized growth behind it, and that nothing per-sample builds a collection, a
-        // string, or an iterator chain. 256 bytes is ~4× the structural cost; a regression that
-        // introduces a per-sample list or boxing shows up immediately.
         assertTrue("$perSample bytes/sample is too much for the UI-thread path", perSample < 256)
     }
-
-    // ---- the analysis ----------------------------------------------------------------------
 
     @Test
     fun `a full analysis over a saturated history fits the background budget`() {
@@ -114,17 +101,12 @@ class PerformanceTest {
                 "max ${"%.2f".format(worst)} ms",
         )
 
-        // The throttle is 250 ms. Anything under 50 ms means the analysis can never be the reason
-        // a verdict is stale, even on hardware several times slower than this machine.
         assertTrue("p95 analysis time ${p95} ms exceeds the 50 ms budget", p95 < 50.0)
     }
 
     @Test
     fun `evaluateAction on the calling thread is fast enough for a button handler`() {
-        // `evaluateAction` runs synchronously so that the answer describes the tap that is being
-        // decided rather than one from a quarter-second ago. That only holds if a single evaluation
-        // is imperceptible: 16 ms is one frame at 60 Hz, and being well under it means the
-        // confirm-button handler does not drop one.
+
         val config = DetectionConfig()
         val history = saturatedHistory(config.maxGestureHistory)
         repeat(20) { DetectionEngine.evaluate(history, screen, config) }
@@ -139,8 +121,7 @@ class PerformanceTest {
 
     @Test
     fun `memory held by the history buffer is bounded by configuration`() {
-        // The bound is the privacy guarantee as much as the memory one (§79): raw touch data lives
-        // in this buffer and nowhere else, so its size is the total exposure.
+
         val config = DetectionConfig()
         val gestures = saturatedHistory(config.maxGestureHistory * 3)
         val windowed = gestures.takeLast(config.maxGestureHistory)
@@ -150,12 +131,9 @@ class PerformanceTest {
             "history: ${windowed.size} gestures ≈ ${bytes / 1024} KiB " +
                 "(cap ${config.maxGestureHistory})",
         )
-        // A few hundred KiB at the very most. If this ever reaches megabytes, the buffer has
-        // stopped being a bounded window over recent behavior.
+
         assertTrue("history holds $bytes bytes, which is not a bounded window", bytes < 1_000_000)
     }
-
-    // ---- fixtures --------------------------------------------------------------------------
 
     /** Feeds samples through the real builder and returns how many gestures completed. */
     private fun feed(samples: List<TouchSample>): Int {
@@ -265,6 +243,5 @@ private fun Gesture.approximateBytes(): Long {
 }
 
 private fun Gesture.pointCount(): Int =
-    // `durationSeconds` and the path are the only public handles; sampling rate × duration is a
-    // close enough proxy for the array lengths and needs no new internal accessor.
+
     ((tEnd - tStart) * 120.0).roundToLong().toInt().coerceAtLeast(2)

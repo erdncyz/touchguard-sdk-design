@@ -56,8 +56,7 @@ final class GestureHistory: @unchecked Sendable {
         lock.lock()
         buffer.append(gesture)
         observed += 1
-        // Samples are counted in noteSample() as they arrive, including those belonging to a
-        // gesture that is still open, so they are deliberately not counted again here.
+
         trimLocked()
         lock.unlock()
     }

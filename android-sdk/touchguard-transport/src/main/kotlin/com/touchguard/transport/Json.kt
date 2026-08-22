@@ -29,10 +29,9 @@ internal object Json {
     private fun writeObject(map: Map<String, Any?>, out: StringBuilder) {
         out.append('{')
         var first = true
-        // sortedBy, not the map's iteration order: see the byte-stability note above.
+
         for (key in map.keys.sorted()) {
-            // A null is *omitted*, never written as `null`. The schema accepts either; omitting keeps
-            // "the platform did not supply this" legible at a glance in a stored row.
+
             val entry = map[key] ?: continue
             if (!first) out.append(',')
             first = false
@@ -53,8 +52,7 @@ internal object Json {
                 @Suppress("UNCHECKED_CAST")
                 writeObject(value as Map<String, Any?>, out)
             }
-            // Reached only by a future edit that added a type this writer does not know. Failing
-            // loudly here is better than emitting `[object]` and getting a 400 forever.
+
             else -> throw IllegalArgumentException("no JSON encoding for ${value.javaClass.name}")
         }
     }
@@ -66,8 +64,7 @@ internal object Json {
      */
     private fun writeDouble(value: Double, out: StringBuilder) {
         require(value.isFinite()) { "cannot encode a non-finite number" }
-        // A whole number prints as `1.0` rather than `1`, which the schema's `number` accepts and
-        // which keeps the output identical to the iOS side's for the same value.
+
         out.append(value.toString())
     }
 
@@ -83,8 +80,7 @@ internal object Json {
                 '\b' -> out.append("\\b")
                 '\u000C' -> out.append("\\f")
                 else ->
-                    // Everything below 0x20 must be escaped; above it, raw UTF-8 is valid JSON and
-                    // keeps a Turkish or Japanese `appVersion` readable in a log rather than as \uXXXX.
+
                     if (character < ' ') {
                         out.append("\\u").append(character.code.toString(16).padStart(4, '0'))
                     } else {
@@ -109,8 +105,7 @@ internal object Json {
             val at = json.indexOf(needle, index)
             if (at < 0) return null
             index = at + needle.length
-            // Skip whitespace to the colon; `"secret"` appearing as a *value* elsewhere has no colon
-            // after it and is correctly passed over.
+
             var cursor = index
             while (cursor < json.length && json[cursor].isWhitespace()) cursor++
             if (cursor >= json.length || json[cursor] != ':') continue
@@ -151,8 +146,7 @@ internal object Json {
             }
             cursor++
         }
-        // Unterminated: the response was truncated. Null, so the caller treats it as "no secret"
-        // rather than signing with half a key.
+
         return null
     }
 }

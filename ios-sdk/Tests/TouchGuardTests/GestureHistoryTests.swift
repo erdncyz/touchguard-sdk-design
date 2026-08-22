@@ -31,7 +31,7 @@ final class GestureHistoryTests: XCTestCase {
         XCTAssertEqual(history.totalObserved, 25, "lifetime count is not capped by capacity")
 
         let kept = history.snapshot()
-        // Oldest-first order preserved, and the retained window is the most recent one.
+
         XCTAssertEqual(kept.first?.tStart, gestures[15].tStart)
         XCTAssertEqual(kept.last?.tStart, gestures[24].tStart)
     }
@@ -41,8 +41,6 @@ final class GestureHistoryTests: XCTestCase {
         for g in taps(20) { history.add(g) }
         XCTAssertEqual(history.count, 20)
 
-        // Trimmed on assignment rather than on the next append: a config change that lowers the
-        // bound should shrink the footprint now, not whenever the user next touches the screen.
         history.capacity = 5
         XCTAssertEqual(history.count, 5)
     }
@@ -78,7 +76,7 @@ final class GestureHistoryTests: XCTestCase {
     }
 
     func testConcurrentAppendsAndSnapshotsNeitherLoseGesturesNorCrash() {
-        // Models the real threading: the main thread appends while the analysis queue reads.
+
         let history = GestureHistory(capacity: 100)
         let gestures = taps(200)
         let done = expectation(description: "both threads finished")
@@ -90,7 +88,7 @@ final class GestureHistoryTests: XCTestCase {
         }
         DispatchQueue.global(qos: .utility).async {
             for _ in 0..<500 {
-                // Reading every element proves the copy is not a live view of the buffer.
+
                 for g in history.snapshot() { _ = g.sampleCount }
             }
             done.fulfill()

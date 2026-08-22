@@ -21,18 +21,16 @@ from ..db import get_engine
 log = logging.getLogger("touchguard.health")
 router = APIRouter(tags=["health"], include_in_schema=False)
 
-
 @router.get("/healthz", summary="Liveness — process only")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
-
 
 @router.get("/readyz", summary="Readiness — process plus database")
 def readyz(response: Response) -> dict[str, str]:
     try:
         with get_engine().connect() as connection:
             connection.execute(text("SELECT 1"))
-    except Exception as exc:  # noqa: BLE001 - the reason is logged, never returned
+    except Exception as exc:
         log.warning("readiness probe failed: %s", exc.__class__.__name__)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "unavailable"}

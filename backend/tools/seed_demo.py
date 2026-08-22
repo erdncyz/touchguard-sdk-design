@@ -41,7 +41,7 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.security import (  # noqa: E402  - after the path shim above
+from app.security import (
     HEADER_INSTALLATION,
     HEADER_NONCE,
     HEADER_SIGNATURE,
@@ -50,7 +50,6 @@ from app.security import (  # noqa: E402  - after the path shim above
 )
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "api", "testserver")
-
 
 @dataclass
 class Profile:
@@ -69,10 +68,8 @@ class Profile:
     accessibility: bool = False
     pressure_capable: bool = True
     sessions: int = 2
-    #: A fresh installation id per run: the SDK's is a random UUID minted on the device, and
-    #: re-running the seeder is a new set of installs, not the same ones reporting again.
-    installation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
+    installation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
 PROFILES = [
     Profile(
@@ -101,7 +98,7 @@ PROFILES = [
     ),
     Profile(
         label="fast human — the false positive this SDK must not produce",
-        user_id="user_mehmet",  # same person, second device
+        user_id="user_mehmet",
         platform="android",
         manufacturer="Samsung",
         model="SM-S918B",
@@ -177,15 +174,11 @@ REASONS = {
     "UNKNOWN": "LOW_CONFIDENCE",
 }
 
-
 def envelope(profile: Profile, session_id: str, when: datetime, rng: random.Random) -> dict:
     score = round(rng.uniform(*profile.score_range), 3)
     confidence = round(rng.uniform(*profile.confidence_range), 3)
     gestures = rng.randint(10, 60)
 
-    # BALANCED so the console has signal values to display. The SDK's own default is STRICT; that
-    # is the mode with nothing but the four aggregate numbers, and it is what a production host
-    # should send unless it has decided otherwise.
     return {
         "schemaVersion": 1,
         "installationId": profile.installation_id,
@@ -227,7 +220,7 @@ def envelope(profile: Profile, session_id: str, when: datetime, rng: random.Rand
                            "availability": "AVAILABLE"},
             "coordinate": {"value": round(min(1.0, max(0.0, score + rng.uniform(-0.2, 0.2))), 3),
                            "availability": "AVAILABLE"},
-            # Unavailable is not suspicious: a missing feature must never raise risk (§31).
+
             "environment": ({"value": None, "availability": "UNAVAILABLE"}
                             if profile.pressure_capable
                             else {"value": 0.9, "availability": "AVAILABLE"}),
@@ -240,7 +233,6 @@ def envelope(profile: Profile, session_id: str, when: datetime, rng: random.Rand
             "areaCapable": profile.pressure_capable,
         },
     }
-
 
 def post(url: str, secret: str, body: dict) -> int:
     raw = json.dumps(body).encode()
@@ -265,7 +257,6 @@ def post(url: str, secret: str, body: dict) -> int:
         print(f"  {error.code}: {error.read().decode()[:300]}")
         return error.code
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://api:8000")
@@ -288,11 +279,7 @@ def main() -> int:
         print(f"{profile.label}\n  installation {profile.installation_id}")
         for _ in range(profile.sessions):
             session_id = str(uuid.uuid4())
-            # Only the *client* timestamps are spread; `received_at` is the server clock and is
-            # therefore now, for every row, however far back these are dated. That is not a
-            # limitation of the seeder — it is the property the schema exists to preserve, and the
-            # console shows the difference as `clockSkewSeconds`. Kept to minutes so the skew reads
-            # as ordinary latency rather than looking like a bug in the dashboard.
+
             start = now - timedelta(minutes=rng.uniform(1, 12))
             for step in range(per_session):
                 when = start + timedelta(seconds=step * rng.uniform(20, 90))
@@ -304,7 +291,6 @@ def main() -> int:
 
     print(f"\n{sent} results across {len(PROFILES)} installations. Open {args.url}/ui")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

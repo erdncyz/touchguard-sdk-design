@@ -148,8 +148,7 @@ public class UrlConnectionHttpSender(
             }
 
             val status = connection.responseCode
-            // On a 4xx/5xx `inputStream` throws and the detail is on `errorStream` — which is where
-            // the backend's explanation of a 400 or a 401 lives, i.e. the thing an integrator needs.
+
             val body = try {
                 (if (status in 200..299) connection.inputStream else connection.errorStream)
                     ?.use { it.readBytes() } ?: ByteArray(0)

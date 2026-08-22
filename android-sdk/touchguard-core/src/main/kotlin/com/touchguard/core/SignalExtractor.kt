@@ -14,8 +14,6 @@ import kotlin.math.min
  */
 internal object SignalExtractor {
 
-    // ---- 5.1 timing ------------------------------------------------------------------------
-
     const val INTERVAL_CV_REF = 0.35
     const val DURATION_CV_REF = 0.25
     const val INTERVAL_ENTROPY_REF = 0.60
@@ -44,8 +42,7 @@ internal object SignalExtractor {
         val intervals = ArrayList<Double>(gestures.size)
         for (j in 0 until gestures.size - 1) {
             val gap = gestures[j + 1].tStart - gestures[j].tEnd
-            // Idle gaps are not behavior: a user who put the phone down for five minutes has
-            // not told us anything about how they touch the screen.
+
             if (gap >= 0.0 && gap <= IDLE_GAP_MAX_S) intervals.add(gap)
         }
         val durations = ArrayList<Double>(gestures.size)
@@ -55,7 +52,6 @@ internal object SignalExtractor {
             }
         }
 
-        // Term order is fixed because it fixes the summation order, and therefore parity.
         val terms = ArrayList<Term>(4)
 
         if (intervals.size >= TIMING_MIN_INTERVALS) {
@@ -70,8 +66,6 @@ internal object SignalExtractor {
             val ms = ArrayList<Double>(intervals.size)
             for (i in intervals) ms.add(Math.round(i * 1000.0).toDouble())
 
-            // Catches the *jittered* script that intervalCv misses: sleep(choice(100,200,300))
-            // has a healthy CV, but every interval still lands on a 100 ms grid.
             var bestQ = -1.0
             for (grid in QUANT_GRIDS_MS) {
                 val g = grid.toDouble()
@@ -119,8 +113,6 @@ internal object SignalExtractor {
         return if (idx < 0) 0 else if (idx > ENTROPY_BINS - 1) ENTROPY_BINS - 1 else idx
     }
 
-    // ---- 5.2 repetition --------------------------------------------------------------------
-
     const val SHAPE_REF = 0.35
     const val POSITION_REF = 0.05
     const val DURATION_REL_REF = 0.30
@@ -142,8 +134,6 @@ internal object SignalExtractor {
 
         val window = gestures.takeLast(REPETITION_WINDOW)
 
-        // Grouped by type, and the groups are visited in ascending type-name order so the
-        // similarity list is accumulated in a fixed sequence — again, parity.
         val byType = LinkedHashMap<GestureType, MutableList<Gesture>>()
         for (g in window) byType.getOrPut(g.type) { ArrayList() }.add(g)
         val types = byType.keys.sortedBy { it.name }
@@ -208,12 +198,7 @@ internal object SignalExtractor {
                     val s = Primitives.weightedMean(terms)
                     if (s != null) {
                         sims.add(s)
-                        // Duplicate status is claimed for PATH pairs only. A tap pair offers
-                        // just two comparable dimensions (position, duration), and across the
-                        // hundreds of pairs a long session produces, genuine human taps
-                        // coincidentally match on both often enough to flag a real user who
-                        // pressed one button 32 times. A path pair must also agree on shape
-                        // and velocity. Four agreeing dimensions is evidence; two is chance.
+
                         if (isPath && s >= DUP_SIMILARITY) {
                             dupFlags[i] = true
                             dupFlags[j] = true
@@ -227,15 +212,9 @@ internal object SignalExtractor {
         if (sims.size < REPETITION_MIN_PAIRS) return SignalValue.unknown
 
         val m = Primitives.mean(sims)
-        // Fraction of GESTURES with at least one near-duplicate partner — not of pairs. A replay
-        // tool cycling a library of 5 recordings across 20 gestures yields only ~16% duplicate
-        // *pairs*, and that figure keeps falling as the library grows, so a pair-fraction
-        // threshold is defeated by simply recording more. The same session has 100% duplicated
-        // *gestures*, which is invariant to library size.
+
         val dupGestureFraction = duplicatedGestures.toDouble() / totalGestures
 
-        // max(), not a blend: a replay firing 5 identical gestures among 20 varied ones barely
-        // moves the mean but saturates the duplicate fraction.
         val value = kotlin.math.max(
             Primitives.clamp01((m - REPETITION_MEAN_FLOOR) / REPETITION_MEAN_SPAN),
             Primitives.clamp01(dupGestureFraction / DUP_FRACTION_REF),
@@ -245,8 +224,6 @@ internal object SignalExtractor {
         detail.put("dupGestureFraction", dupGestureFraction)
         return SignalValue.available(value)
     }
-
-    // ---- 5.3 trajectory --------------------------------------------------------------------
 
     const val PATH_EFFICIENCY_FLOOR = 0.97
     const val PATH_EFFICIENCY_SPAN = 0.03
@@ -275,10 +252,7 @@ internal object SignalExtractor {
         val medSamples = Primitives.median(candidates.map { it.sampleCount.toDouble() })
         detail.put("medianSampleCount", medSamples)
         if (medSamples < TRAJ_MIN_SAMPLES) {
-            // Android coalesces MOVE events under load, and some devices deliver 2–3 points for
-            // a real human swipe. Straightness and velocity variance computed on 3 points look
-            // exactly like a scripted linear drag. When the sampling is too sparse to tell the
-            // difference, the honest answer is "no signal" — not "looks robotic".
+
             return SignalValue.unavailable
         }
 
@@ -324,9 +298,6 @@ internal object SignalExtractor {
                 }
             }
 
-            // Requires >= 12 samples: "no direction reversals were observed" is only evidence of
-            // machine-like motion if the sampling was dense enough to have observed one. Below
-            // that the term is dropped rather than defaulting to risk 1.0.
             if (g.sampleCount >= MICRO_MIN_SAMPLES) {
                 val angles = ArrayList<Double>(g.sampleCount)
                 for (i in 0 until g.sampleCount - 1) {
@@ -365,12 +336,9 @@ internal object SignalExtractor {
 
         if (perGesture.size < TRAJ_MIN_GESTURES) return SignalValue.unknown
         detail.put("gestures", perGesture.size.toDouble())
-        // Median, not mean, so one genuinely straight human flick among ten curved ones cannot
-        // drag the signal up on its own.
+
         return SignalValue.available(Primitives.median(perGesture))
     }
-
-    // ---- 5.4 coordinate --------------------------------------------------------------------
 
     /** ≈1.7 px on a 1440×3120 screen: this detects bit-identical injected coordinates, not
      *  "the user pressed the same button". Human finger placement varies by far more. */
@@ -413,8 +381,6 @@ internal object SignalExtractor {
         }
         val rate = repeats.toDouble() / n
 
-        // Grid binning is the one place normalized (anisotropic) space is correct: the grid is
-        // defined on the screen rectangle, not on distances.
         val counts = IntArray(GRID_X * GRID_Y)
         for (i in 0 until n) {
             val nx = startsX[i] * screen.diagonal / screen.width
@@ -437,8 +403,6 @@ internal object SignalExtractor {
         detail.put("spatialEntropy", hn)
         return if (value == null) SignalValue.unknown else SignalValue.available(value)
     }
-
-    // ---- 5.5 environment (capability-gated) ------------------------------------------------
 
     const val PRESSURE_CV_REF = 0.23
     const val FLAT_FRACTION_REF = 0.50

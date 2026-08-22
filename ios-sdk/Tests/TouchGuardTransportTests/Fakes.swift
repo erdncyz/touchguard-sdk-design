@@ -3,10 +3,6 @@ import TouchGuardCore
 @testable import TouchGuard
 @testable import TouchGuardTransport
 
-// ------------------------------------------------------------------------------------------------
-// HTTP
-// ------------------------------------------------------------------------------------------------
-
 /// A scripted ``HTTPSender``. Records every request, answers from a queue.
 ///
 /// The queue's last entry repeats once exhausted, so a test that only cares about "always 202" does
@@ -196,10 +192,6 @@ enum Payloads {
         )
     }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------------------------------------------
 
 extension HTTPTelemetryTransport.Configuration {
     /// https by default, so a test that means to exercise the plaintext guard has to say so.

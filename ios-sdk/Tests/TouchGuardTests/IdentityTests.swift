@@ -8,8 +8,6 @@ import XCTest
 /// rotation cannot happen without the gesture history being cleared.
 final class IdentityTests: XCTestCase {
 
-    // MARK: - Installation
-
     func testTheInstallationIdIsGeneratedOnceAndThenReused() {
         let store = FakeStore()
         let ids = SequentialIds(prefix: "id")
@@ -26,7 +24,7 @@ final class IdentityTests: XCTestCase {
     func testANewInstanceReadsThePersistedIdRatherThanMintingAnother() {
         let store = FakeStore()
         let first = InstallationStore(store: store) { "generated-a" }.installationId()
-        // A fresh process: new object, same storage.
+
         let second = InstallationStore(store: store) { "generated-b" }.installationId()
 
         XCTAssertEqual(first, "generated-a")
@@ -37,9 +35,6 @@ final class IdentityTests: XCTestCase {
         let a = InstallationStore(store: FakeStore()).installationId()
         let b = InstallationStore(store: FakeStore()).installationId()
 
-        // Shape check: a UUID string. What matters is what it cannot be — an IMEI, a MAC address, a
-        // serial number, `identifierForVendor` or a hash of any of those, none of which look like
-        // this. `UUID()` is version 4, i.e. random, which is asserted directly below.
         let parsed = try XCTUnwrap(UUID(uuidString: a))
         XCTAssertEqual(parsed.uuidString, a)
         let version = Array(a)[14]
@@ -65,20 +60,16 @@ final class IdentityTests: XCTestCase {
     }
 
     func testARefusedWriteIsReportedRatherThanHidden() {
-        // A locked keychain must not crash and must not silently pretend to persist: the debug
-        // snapshot surfaces this, because a memory-only identity changes what a repeat visit looks
-        // like to the backend.
+
         let store = FakeStore()
         store.accepts = false
         let installations = InstallationStore(store: store) { "ephemeral" }
 
         XCTAssertEqual(installations.installationId(), "ephemeral")
         XCTAssertFalse(installations.isPersisted)
-        // Still stable within the process, which is what matters for a single session.
+
         XCTAssertEqual(installations.installationId(), "ephemeral")
     }
-
-    // MARK: - Session
 
     func testTheSessionIdRotatesOnlyWhenAsked() {
         let clock = FakeClock()
@@ -112,7 +103,6 @@ final class IdentityTests: XCTestCase {
         let sessions = SessionManager(clock: clock, timeoutMillis: 60_000)
         let first = sessions.sessionId()
 
-        // Someone using the app for two hours, touching every 30 seconds, stays in one session.
         for _ in 0..<240 {
             clock.uptime += 30_000
             sessions.noteActivity()
@@ -130,7 +120,7 @@ final class IdentityTests: XCTestCase {
 
         XCTAssertTrue(rotated, "the gap should have been reported as a rotation")
         XCTAssertNotEqual(sessions.sessionId(), first)
-        // And the freshly-noted activity must not immediately expire again.
+
         XCTAssertEqual(sessions.sessionId(), sessions.sessionId())
     }
 
@@ -143,8 +133,7 @@ final class IdentityTests: XCTestCase {
     }
 
     func testEveryRotationPathClearsTheHistory() {
-        // The load-bearing guarantee behind "person A's behavior never becomes evidence about person
-        // B": there is no way to get a new session id without onRotate firing.
+
         let clock = FakeClock()
         let cleared = Counter()
         let sessions = SessionManager(clock: clock, timeoutMillis: 60_000,
@@ -154,11 +143,11 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(cleared.value, 1)
 
         clock.uptime += 120_000
-        _ = sessions.sessionId() // rotation via timeout, on a read
+        _ = sessions.sessionId()
         XCTAssertEqual(cleared.value, 2)
 
         clock.uptime += 120_000
-        sessions.noteActivity() // rotation via timeout, on a touch
+        sessions.noteActivity()
         XCTAssertEqual(cleared.value, 3)
     }
 

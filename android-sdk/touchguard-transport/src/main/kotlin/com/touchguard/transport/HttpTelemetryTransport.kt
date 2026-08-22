@@ -117,8 +117,7 @@ public class HttpTelemetryTransport(
     private var loggedRejection = false
 
     init {
-        // Set here rather than read per call so that a host which enabled it sees the configuration
-        // problem below, which is logged before the first report is even attempted.
+
         if (configuration.debugLogging) TransportLog.verbose = true
     }
 
@@ -139,19 +138,16 @@ public class HttpTelemetryTransport(
         val body = try {
             TelemetryEnvelope.encode(payload)
         } catch (t: Throwable) {
-            // Not retryable and not the server's fault: the same payload shape will fail again.
+
             TransportLog.w("could not serialize the telemetry envelope", t)
             return false
         }
 
-        // One retry, and only for 401. Any more would mean a device with a genuinely revoked key
-        // hammering the provisioning path on every analysis.
         for (attempt in 0..1) {
             val key = try {
                 keyProvider.ingestKey(payload.installationId)
             } catch (t: Throwable) {
-                // Includes the deliberate refusals from SelfEnrollment: nothing is reported, and
-                // detection carries on locally regardless.
+
                 TransportLog.w("no ingest key available, so nothing was reported: ${t.message}")
                 return false
             }
@@ -159,8 +155,7 @@ public class HttpTelemetryTransport(
             val response = try {
                 sender.send(request(body, payload, key))
             } catch (t: Throwable) {
-                // Offline, DNS, TLS, timeout. Expected on a phone and not worth more than a debug
-                // line: the next analysis produces a fresher report to try with.
+
                 TransportLog.d("report not delivered: ${t.message}")
                 return false
             }
@@ -172,16 +167,13 @@ public class HttpTelemetryTransport(
                 }
 
                 response.status == 401 && attempt == 0 -> {
-                    // Either the key was rotated on the server or this install's key was revoked.
-                    // Both are answered the same way: forget it and ask for the current one. If that
-                    // fails too, the second 401 falls through to the branch below.
+
                     TransportLog.d("ingest rejected the key; re-fetching and retrying once")
                     keyProvider.discardIngestKey(payload.installationId)
                 }
 
                 response.status == 429 -> {
-                    // The server said how long to wait; a client that ignores that is the reason the
-                    // limit exists. Applied on top of the interval already reserved.
+
                     val retryAfterMillis = response.retryAfterSeconds
                         ?.let { (it * 1000).toLong() }
                         ?: configuration.minimumReportIntervalMillis
@@ -191,9 +183,7 @@ public class HttpTelemetryTransport(
                 }
 
                 else -> {
-                    // Logged loudly, and this is the reason: a silent 401 or 400 here looks exactly
-                    // like "the SDK isn't working", which sends an integrator hunting through
-                    // detection code for a problem that is one header or one field name.
+
                     TransportLog.w("ingest refused ${response.status}: ${response.bodyText()}")
                     return false
                 }

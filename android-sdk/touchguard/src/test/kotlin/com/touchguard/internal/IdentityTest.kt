@@ -56,7 +56,7 @@ class IdentityTest {
     fun `a new instance reads the persisted id rather than minting another`() {
         val store = FakeStore()
         val first = InstallationStore(store) { "generated-a" }.installationId()
-        // A fresh process: new object, same storage.
+
         val second = InstallationStore(store) { "generated-b" }.installationId()
 
         assertEquals("generated-a", first)
@@ -68,8 +68,6 @@ class IdentityTest {
         val a = InstallationStore(FakeStore()).installationId()
         val b = InstallationStore(FakeStore()).installationId()
 
-        // Shape check: a UUIDv4 string. What matters is what it cannot be — an IMEI, a MAC
-        // address, a serial number or a hash of any of those, none of which look like this.
         assertTrue("expected a UUID, got $a", a.matches(Regex("^[0-9a-f-]{36}$")))
         assertEquals(4, a[14].digitToInt(16))
         assertNotEquals("two installs must not share an id", a, b)
@@ -130,7 +128,6 @@ class IdentityTest {
         val sessions = SessionManager(clock, timeoutMillis = 60_000L)
         val first = sessions.sessionId()
 
-        // Someone using the app for two hours, touching every 30 seconds, stays in one session.
         repeat(240) {
             clock.uptime += 30_000
             sessions.noteActivity()
@@ -149,7 +146,7 @@ class IdentityTest {
 
         assertTrue("the gap should have been reported as a rotation", rotated)
         assertNotEquals(first, sessions.sessionId())
-        // And the freshly-noted activity must not immediately expire again.
+
         assertEquals(sessions.sessionId(), sessions.sessionId())
     }
 
@@ -164,8 +161,7 @@ class IdentityTest {
 
     @Test
     fun `every rotation path clears the history`() {
-        // The load-bearing guarantee behind "person A's behavior never becomes evidence about
-        // person B": there is no way to get a new session id without onRotate firing.
+
         val clock = FakeClock()
         var cleared = 0
         val sessions = SessionManager(clock, timeoutMillis = 60_000L, onRotate = { cleared++ })
@@ -174,11 +170,11 @@ class IdentityTest {
         assertEquals(1, cleared)
 
         clock.uptime += 120_000
-        sessions.sessionId() // rotation via timeout, on a read
+        sessions.sessionId()
         assertEquals(2, cleared)
 
         clock.uptime += 120_000
-        sessions.noteActivity() // rotation via timeout, on a touch
+        sessions.noteActivity()
         assertEquals(3, cleared)
     }
 

@@ -53,8 +53,6 @@ final class TouchGuardFacadeTests: XCTestCase {
         for sample in samples { TouchGuard.shared.injectForTesting(sample) }
     }
 
-    // MARK: - Lifecycle
-
     func testTheVerdictIsUnknownBeforeAnythingHasBeenObserved() {
         boot()
         XCTAssertEqual(TouchGuard.shared.getClassification(), .unknown)
@@ -67,7 +65,7 @@ final class TouchGuardFacadeTests: XCTestCase {
     }
 
     func testCallsBeforeInitializeAreIgnoredRatherThanFatal() {
-        // The SDK must survive being driven in the wrong order. Every one of these is a no-op.
+
         TouchGuard.shared.start()
         TouchGuard.shared.setUserId("usr_1")
         TouchGuard.shared.resetSession()
@@ -111,12 +109,8 @@ final class TouchGuardFacadeTests: XCTestCase {
                        "stop() must leave no raw touch data behind")
     }
 
-    // MARK: - Identity
-
     func testLogoutDoesNotStopReporting() async {
-        // The property an integrator reads as broken when it is missing: after logout the backend
-        // looks idle, because a logged-out report has no user to be listed under. `clearUser()`
-        // rotates the session; only `stop()` stops reporting, and this is the test that says so.
+
         let transport = CollectingTransport()
         boot(TouchGuardConfig(privacyMode: .balanced, enableRemoteReporting: true))
         TouchGuard.shared.setTransport(transport)
@@ -159,8 +153,7 @@ final class TouchGuardFacadeTests: XCTestCase {
     }
 
     func testAUserChangeDiscardsThePreviousUsersEvidence() {
-        // The scenario that matters: A hands the phone to B, or a shared kiosk logs over. B must not
-        // inherit A's gestures, because a verdict about B would then be partly about A.
+
         boot()
         TouchGuard.shared.start()
         TouchGuard.shared.setUserId("usr_a")
@@ -221,8 +214,6 @@ final class TouchGuardFacadeTests: XCTestCase {
         )
     }
 
-    // MARK: - Verdicts
-
     func testAMetronomicTapperReachesAutomationThroughTheFullPipeline() {
         boot()
         TouchGuard.shared.start()
@@ -238,8 +229,7 @@ final class TouchGuardFacadeTests: XCTestCase {
     }
 
     func testAHumanTapperIsNeverCalledAutomation() {
-        // The release gate, restated at the facade level: jittered timing, jittered position and
-        // varying force must not produce an accusation.
+
         boot()
         TouchGuard.shared.start()
         feed(Streams.humanTaps(30))
@@ -267,8 +257,7 @@ final class TouchGuardFacadeTests: XCTestCase {
 
         let result = TouchGuard.shared.evaluateForTesting()
         XCTAssertNotNil(result)
-        // Timing alone can still be extreme, but the corroboration gate needs two strong signals and
-        // the spatial ones are UNAVAILABLE. Absence must never look like guilt.
+
         XCTAssertEqual(result?.gestureCount, 24)
         XCTAssertNotEqual(result?.classification, .automation)
     }
@@ -289,8 +278,6 @@ final class TouchGuardFacadeTests: XCTestCase {
                        "context is metadata for the backend, not an input to detection")
         XCTAssertEqual(payment.classification, neutral.classification)
     }
-
-    // MARK: - Reporting
 
     func testNothingIsSentUntilTheHostOptsInAndSuppliesATransport() async {
         var config = TouchGuardConfig()
@@ -321,8 +308,7 @@ final class TouchGuardFacadeTests: XCTestCase {
         TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
 
         await settle()
-        // The ambient analyses report too, and their ordering against the decision point is not
-        // guaranteed, so pick the decision point by its label rather than by arrival order.
+
         guard let payload = transport.payloads.first(where: { $0.action == "PAYMENT_CONFIRM" }) else {
             return XCTFail("expected the decision point to be reported, got "
                            + "\(transport.payloads.map { $0.action ?? "-" })")
@@ -359,8 +345,6 @@ final class TouchGuardFacadeTests: XCTestCase {
         await settle()
         XCTAssertEqual(transport.payloads.count, before, "OFF must send nothing at all")
     }
-
-    // MARK: - Debug surface
 
     func testTheDebugSnapshotIsUnreachableUnlessDebugLoggingIsOn() {
         boot()
@@ -403,11 +387,9 @@ final class TouchGuardFacadeTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(snapshot.configViolations.count, 2,
                                     "a bad config must be visible, not silently corrected")
-        // And the SDK kept working on the repaired values.
+
         XCTAssertEqual(snapshot.result.classification, .automation)
     }
-
-    // MARK: - Streams
 
     func testTheClassificationStreamStartsWithTheCurrentVerdictAndConflatesRepeats() async {
         boot()
@@ -423,11 +405,10 @@ final class TouchGuardFacadeTests: XCTestCase {
             return received
         }
 
-        // Give the stream a moment to subscribe before the verdict moves.
         await settle()
         feed(Streams.botTaps(24))
         TouchGuard.shared.evaluateAction("A")
-        TouchGuard.shared.evaluateAction("A") // same verdict: must not be yielded again
+        TouchGuard.shared.evaluateAction("A")
 
         let values = await collector.value
         XCTAssertEqual(values.first, .unknown, "a late subscriber must not be left blank")

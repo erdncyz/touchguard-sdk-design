@@ -48,7 +48,7 @@ final class IngestKeyProviderTests: XCTestCase {
         }
 
         // Five reports, one call to the integrator's backend. Fetching per report would make every
-        // report depend on a second network round trip that can fail on its own.
+
         let calls = await host.calls
         XCTAssertEqual(calls, 1)
     }
@@ -60,7 +60,7 @@ final class IngestKeyProviderTests: XCTestCase {
 
         let key = try await provider(host, store: store).ingestKey(forInstallation: install)
         XCTAssertEqual(key, "from-a-previous-launch")
-        // The point of persisting it: a relaunch costs no provisioning request.
+
         let calls = await host.calls
         XCTAssertEqual(calls, 0)
     }
@@ -73,22 +73,13 @@ final class IngestKeyProviderTests: XCTestCase {
         let first = try await provider.ingestKey(forInstallation: "install-a")
         let second = try await provider.ingestKey(forInstallation: "install-b")
 
-        // Not a shared slot: one installation must never sign with another's key, or a revocation
-        // aimed at one device would silently affect the wrong one.
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(store.key(forInstallation: "install-a"), first)
         XCTAssertEqual(store.key(forInstallation: "install-b"), second)
     }
 
-    // --------------------------------------------------------------------------------------------
-    // Single flight
-    // --------------------------------------------------------------------------------------------
-
     func testConcurrentCallersShareOneFetch() async throws {
-        // A slow backend, so both callers are genuinely in flight at the same time. Without the
-        // single-flight guard, actor reentrancy across `await` lets both start their own fetch — and
-        // against the rotating provisioning endpoint the second minted key invalidates the first,
-        // which the first request is already signing with.
+
         let host = Host()
         let gate = Gate()
         let provider = KeychainIngestKeyProvider(store: InMemoryIngestKeyStore()) { id in
@@ -96,8 +87,6 @@ final class IngestKeyProviderTests: XCTestCase {
             return try await host.provide(id)
         }
 
-        // A local copy: `async let` would otherwise capture `self` to read the property, which Swift 6
-        // refuses across an XCTestCase.
         let installationId = install
         async let a = provider.ingestKey(forInstallation: installationId)
         async let b = provider.ingestKey(forInstallation: installationId)
@@ -118,11 +107,9 @@ final class IngestKeyProviderTests: XCTestCase {
             _ = try await provider.ingestKey(forInstallation: install)
             XCTFail("an unreachable host must surface as an error, not an empty key")
         } catch is Host.Unreachable {
-            // expected
+
         }
 
-        // The in-flight slot has to be cleared on failure too, or one outage at launch would leave
-        // the provider permanently awaiting a task that already failed.
         do {
             _ = try await provider.ingestKey(forInstallation: install)
             XCTFail("expected the second attempt to reach the host again")
@@ -130,10 +117,6 @@ final class IngestKeyProviderTests: XCTestCase {
         let calls = await failing.calls
         XCTAssertEqual(calls, 2)
     }
-
-    // --------------------------------------------------------------------------------------------
-    // Rotation
-    // --------------------------------------------------------------------------------------------
 
     func testDiscardingForcesTheNextReportToFetchAgain() async throws {
         let host = Host(keys: ["stale-key", "fresh-key"])
@@ -143,8 +126,6 @@ final class IngestKeyProviderTests: XCTestCase {
         let stale = try await provider.ingestKey(forInstallation: install)
         XCTAssertEqual(stale, "stale-key")
 
-        // What the transport does on a 401: the server rotated or revoked, and neither event can be
-        // pushed to the device, so the 401 is the only signal the cached key has stopped working.
         await provider.discardIngestKey(forInstallation: install)
         XCTAssertNil(store.key(forInstallation: install))
 
@@ -166,10 +147,6 @@ final class IngestKeyProviderTests: XCTestCase {
         XCTAssertEqual(store.key(forInstallation: "install-b"), "key-b")
     }
 
-    // --------------------------------------------------------------------------------------------
-    // Bad answers from the host
-    // --------------------------------------------------------------------------------------------
-
     func testAnEmptyKeyIsRejectedRatherThanCached() async throws {
         let store = InMemoryIngestKeyStore()
         let provider = KeychainIngestKeyProvider(store: store) { _ in "" }
@@ -178,8 +155,7 @@ final class IngestKeyProviderTests: XCTestCase {
             _ = try await provider.ingestKey(forInstallation: install)
             XCTFail("an empty key must not be accepted")
         } catch IngestKeyError.emptyKey {
-            // An empty HMAC key is still a valid key as far as CryptoKit is concerned: it would sign
-            // every request and the server would reject every one, which reads as a detection bug.
+
         }
         XCTAssertNil(store.key(forInstallation: install))
     }
@@ -195,10 +171,6 @@ final class IngestKeyProviderTests: XCTestCase {
         XCTAssertEqual(calls, 1)
     }
 
-    // --------------------------------------------------------------------------------------------
-    // Storage
-    // --------------------------------------------------------------------------------------------
-
     func testInMemoryFactoryDoesNotPersistBetweenProviders() async throws {
         let host = Host()
         let first = KeychainIngestKeyProvider.inMemory { try await host.provide($0) }
@@ -207,18 +179,12 @@ final class IngestKeyProviderTests: XCTestCase {
         _ = try await first.ingestKey(forInstallation: install)
         _ = try await second.ingestKey(forInstallation: install)
 
-        // Documented cost of the no-credential-on-disk option: one fetch per cold start.
         let calls = await host.calls
         XCTAssertEqual(calls, 2)
     }
 
     func testTheKeychainStoreRoundTripsOnThisHost() throws {
-        // Guards the query dictionary — a mismatched attribute set between add and lookup silently
-        // returns nil forever, which looks like "the host never provisioned a key".
-        //
-        // Keychain access needs an entitlement, so on a plain `swift test` process SecItemAdd fails
-        // with errSecMissingEntitlement. When it does, there is nothing to assert and skipping is
-        // honest; the in-memory store covers the provider's own logic either way.
+
         let store = KeychainIngestKeyStore(service: "com.touchguard.tests.\(UUID().uuidString)")
         defer { store.removeKey(forInstallation: install) }
 
@@ -226,7 +192,7 @@ final class IngestKeyProviderTests: XCTestCase {
                           "keychain unavailable in this test host")
 
         XCTAssertEqual(store.key(forInstallation: install), "round-trip")
-        // Rotation overwrites in place rather than adding a second item for the same account.
+
         XCTAssertTrue(store.setKey("rotated", forInstallation: install))
         XCTAssertEqual(store.key(forInstallation: install), "rotated")
 

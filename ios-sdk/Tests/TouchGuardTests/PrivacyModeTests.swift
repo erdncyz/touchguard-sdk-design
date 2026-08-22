@@ -61,7 +61,6 @@ final class PrivacyModeTests: XCTestCase {
     func testStrictModeSendsTheVerdictAndWithholdsTheBehavioralAggregates() {
         let p = payload(.strict)
 
-        // The verdict and the identities it belongs to: this is the product.
         XCTAssertEqual(p.classification, .automation)
         XCTAssertEqual(p.automationScore, 0.91)
         XCTAssertEqual(p.confidence, 0.83)
@@ -71,7 +70,6 @@ final class PrivacyModeTests: XCTestCase {
         XCTAssertEqual(p.action, "PAYMENT_CONFIRM")
         XCTAssertEqual(p.device.model, "iPhone14,3")
 
-        // The behavioral detail: withheld.
         XCTAssertNil(p.signals, "per-signal risk is behavioral; STRICT withholds it")
         XCTAssertNil(p.gestureTypeCounts)
         XCTAssertNil(p.contextFlags)
@@ -83,7 +81,7 @@ final class PrivacyModeTests: XCTestCase {
         let sent = try XCTUnwrap(p.signals)
         XCTAssertEqual(sent.count, 5)
         XCTAssertEqual(sent["repetition"]?.value, 0.87)
-        // Availability travels with the value, so a nil reads as "not measured", not "no risk".
+
         XCTAssertEqual(sent["trajectory"]?.availability, .unavailable)
         XCTAssertNil(try XCTUnwrap(sent["trajectory"]).value)
         XCTAssertEqual(p.gestureTypeCounts, ["TAP": 24])
@@ -91,9 +89,7 @@ final class PrivacyModeTests: XCTestCase {
     }
 
     func testOffModeIsEnforcedByTheFacadeRatherThanByThePayload() {
-        // `buildPayload` is only ever reached when reporting is on, so OFF is not a payload shape —
-        // it is a decision not to build one. Asserted here so the reader does not go looking for an
-        // `off` branch in the builder: the branch is `report(_:_:)` in the facade.
+
         let p = payload(.off)
         XCTAssertNil(p.signals)
         XCTAssertEqual(p.privacyMode, .off)
@@ -109,16 +105,13 @@ final class PrivacyModeTests: XCTestCase {
 
     func testTheClientTimestampIsCarriedButIsNotTheAuthority() {
         let p = payload(.strict)
-        // Present for correlation only. The backend records its own receive time separately and
-        // never reconciles the two, because a client clock is attacker-settable.
+
         XCTAssertEqual(p.clientTimestamp, 1_700_000_000_000)
         XCTAssertEqual(p.sessionStartedAt, 1_699_999_000_000)
     }
 
     func testThePayloadTypeCannotExpressRawTouchData() {
-        // A structural check on the privacy guarantee: no property of the payload, at any depth, is
-        // named after a coordinate, a force reading or a path. If someone adds one, this fails and
-        // the reviewer has to justify it.
+
         let forbidden = [
             "x", "y", "coordinate", "coordinates", "pressure", "force", "path", "paths",
             "trajectoryPoints", "samples", "touches", "positions", "times", "timestamps",
@@ -141,7 +134,7 @@ final class PrivacyModeTests: XCTestCase {
     }
 
     func testDeviceInfoCannotExpressAnyForbiddenIdentifier() {
-        // The §14 blacklist, asserted against the type rather than against a promise.
+
         let forbidden = [
             "imei", "imsi", "meid", "simSerial", "iccid", "macAddress", "mac", "ssid", "bssid",
             "bluetoothAddress", "phoneNumber", "msisdn", "advertisingId", "gaid", "idfa", "aaid",

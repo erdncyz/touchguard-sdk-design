@@ -33,8 +33,6 @@ protocol TouchObserving: AnyObject {
     func stop()
 }
 
-// MARK: - Inert defaults
-
 /// Used on macOS and by the test suite. Reports only what is knowable without UIKit.
 ///
 /// `screenSize()` returns nil, which the engine models as "spatial features UNAVAILABLE" — the

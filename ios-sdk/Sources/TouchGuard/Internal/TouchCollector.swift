@@ -51,8 +51,7 @@ final class TouchCollector: @unchecked Sendable {
     func start() {
         guard !running else { return }
         running = true
-        // Screen dimensions can change between runs (rotation, split screen, Stage Manager), so
-        // geometry and the time origin are both re-read here rather than assumed from construction.
+
         devices.invalidate()
         builder = GestureBuilder(screen: Self.geometry(devices))
         timeOrigin = nil
@@ -83,8 +82,7 @@ final class TouchCollector: @unchecked Sendable {
     }
 
     private static func geometry(_ devices: DeviceInfoProviding) -> ScreenGeometry {
-        // Zero means "unknown", and the engine then reports the spatial signals UNAVAILABLE rather
-        // than inventing a diagonal. Absence must never look like guilt (§31).
+
         guard let size = devices.screenSize() else { return ScreenGeometry(width: 0, height: 0) }
         return ScreenGeometry(width: size.width, height: size.height)
     }
@@ -93,10 +91,6 @@ final class TouchCollector: @unchecked Sendable {
     func observe(_ sample: TouchSample) {
         guard running else { return }
 
-        // Rotate the session *before* the samples land, so a touch after a long idle gap opens the
-        // new session rather than closing out the stale one. If this rotates, the manager's
-        // `onRotate` callback has already reached `onSessionRotated()` and reset the origin below,
-        // so the first sample of the new session becomes t = 0.
         sessions.noteActivity()
 
         if timeOrigin == nil { timeOrigin = sample.t }

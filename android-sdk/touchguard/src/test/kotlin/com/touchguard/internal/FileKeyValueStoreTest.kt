@@ -43,8 +43,7 @@ class FileKeyValueStoreTest {
 
     @Test
     fun `the value survives a new store over the same directory`() {
-        // The scenario that matters: the process restarts and the installation id must be the same
-        // one, or every launch would look like a new installation.
+
         val dir = File(temp.root, "touchguard")
         FileKeyValueStore(dir).putString(InstallationStore.KEY, "installation-1")
 
@@ -68,8 +67,7 @@ class FileKeyValueStoreTest {
 
     @Test
     fun `an unreadable directory reads as null rather than throwing`() {
-        // A file where the directory should be: every read must degrade to "no value" so that
-        // InstallationStore mints a fresh id instead of the SDK failing (§85).
+
         val notADirectory = File(temp.root, "occupied")
         notADirectory.writeText("in the way")
 
@@ -100,8 +98,7 @@ class FileKeyValueStoreTest {
 
     @Test
     fun `a key cannot escape the directory it was given`() {
-        // Keys are SDK-internal constants today, so this is defence against a future edit rather
-        // than against a caller: a key containing `..` must not become a write outside the store.
+
         val dir = File(temp.root, "touchguard")
         val store = FileKeyValueStore(dir)
 

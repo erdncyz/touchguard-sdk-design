@@ -54,15 +54,8 @@ router = APIRouter(tags=["read"])
 
 MAX_LIMIT = 200
 
-
-# --------------------------------------------------------------------------------------------
-# Serialization helpers
-# --------------------------------------------------------------------------------------------
-
-
 def _f(value: Decimal | float | None) -> float | None:
     return float(value) if value is not None else None
-
 
 def _session_out(
     session: Session,
@@ -85,7 +78,6 @@ def _session_out(
         gestureCount=gestures,
         counts=counts or ClassificationCounts(),
     )
-
 
 def _sessions_out(db: DbSession, sessions: list[Session], external_user_id: str | None) -> list[SessionOut]:
     """Serialize a list of sessions, with their gesture totals and verdict tallies.
@@ -117,7 +109,6 @@ def _sessions_out(db: DbSession, sessions: list[Session], external_user_id: str 
         for s in sessions
     ]
 
-
 def _gestures_by_installation(db: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     """Gestures per installation: the per-session maxima, added up.
 
@@ -146,7 +137,6 @@ def _gestures_by_installation(db: DbSession, ids: list[uuid.UUID]) -> dict[uuid.
         ).all()
     )
 
-
 def _result_out(row: AnalysisResult, external_user_id: str | None) -> ResultOut:
     return ResultOut(
         id=row.id,
@@ -172,7 +162,6 @@ def _result_out(row: AnalysisResult, external_user_id: str | None) -> ResultOut:
         clockSkewSeconds=(row.client_timestamp - row.received_at).total_seconds(),
     )
 
-
 def _installation_out(row: Installation, external_user_id: str | None) -> InstallationOut:
     return InstallationOut(
         id=row.id,
@@ -194,17 +183,14 @@ def _installation_out(row: Installation, external_user_id: str | None) -> Instal
         lastSeenAt=row.last_seen_at,
     )
 
-
 def _counts(rows: list[tuple[Classification, int]]) -> ClassificationCounts:
     counts = ClassificationCounts()
     for classification, total in rows:
         setattr(counts, classification.value, total)
     return counts
 
-
 def _encode_cursor(last_seen: datetime, user_id: int) -> str:
     return base64.urlsafe_b64encode(f"{last_seen.isoformat()}|{user_id}".encode()).decode()
-
 
 def _decode_cursor(cursor: str) -> tuple[datetime, int]:
     try:
@@ -214,10 +200,8 @@ def _decode_cursor(cursor: str) -> tuple[datetime, int]:
     except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="malformed cursor") from exc
 
-
 def _encode_installation_cursor(last_seen: datetime, installation_id: uuid.UUID) -> str:
     return base64.urlsafe_b64encode(f"{last_seen.isoformat()}|{installation_id}".encode()).decode()
-
 
 def _decode_installation_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     try:
@@ -227,18 +211,11 @@ def _decode_installation_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
     except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="malformed cursor") from exc
 
-
 def _resolve_user(db: DbSession, external_user_id: str) -> User:
     user = db.scalar(select(User).where(User.external_user_id == external_user_id))
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="unknown user")
     return user
-
-
-# --------------------------------------------------------------------------------------------
-# Users
-# --------------------------------------------------------------------------------------------
-
 
 @router.get("/users", response_model=UserPage, summary="List users with classification counts")
 def list_users(
@@ -261,8 +238,7 @@ def list_users(
         stmt = stmt.where(User.id.in_(matching.distinct()))
 
     if cursor is not None:
-        # Keyset, not offset: a page cannot skip or repeat a row because new results are being
-        # ingested underneath the caller.
+
         last_seen, last_id = _decode_cursor(cursor)
         stmt = stmt.where(
             (User.last_seen_at < last_seen)
@@ -305,7 +281,6 @@ def list_users(
     next_cursor = _encode_cursor(users[-1].last_seen_at, users[-1].id) if has_more else None
     return UserPage(items=items, nextCursor=next_cursor)
 
-
 @router.get("/users/{external_user_id}", response_model=UserDetail, summary="One user in detail")
 def get_user(
     external_user_id: str,
@@ -347,7 +322,6 @@ def get_user(
         recentSessions=_sessions_out(db, sessions, user.external_user_id),
     )
 
-
 @router.delete(
     "/users/{external_user_id}",
     response_model=DeletionReceipt,
@@ -378,12 +352,6 @@ def delete_user(external_user_id: str, db: DbSession = Depends(get_db)) -> Delet
         deletedSessions=deleted_sessions or 0,
         detachedInstallations=detached or 0,
     )
-
-
-# --------------------------------------------------------------------------------------------
-# Installations and sessions
-# --------------------------------------------------------------------------------------------
-
 
 @router.get(
     "/installations",
@@ -459,7 +427,6 @@ def list_installations(
     )
     gestures = _gestures_by_installation(db, ids)
 
-    # One query for the whole page's user ids, rather than one per row.
     externals = dict(
         db.execute(
             select(User.id, User.external_user_id).where(
@@ -486,7 +453,6 @@ def list_installations(
         else None
     )
     return InstallationPage(items=items, nextCursor=next_cursor)
-
 
 @router.get(
     "/installations/{installation_id}",
@@ -537,7 +503,6 @@ def get_installation(
         recentResults=[_result_out(r, external) for r in results],
     )
 
-
 @router.delete(
     "/installations/{installation_id}",
     response_model=InstallationDeletionReceipt,
@@ -585,7 +550,6 @@ def delete_installation(
         ingestKeyRetained=True,
     )
 
-
 @router.get("/sessions/{session_id}", response_model=SessionDetail, summary="One session in detail")
 def get_session(
     session_id: uuid.UUID,
@@ -614,12 +578,6 @@ def get_session(
         results=[_result_out(r, external) for r in results],
     )
 
-
-# --------------------------------------------------------------------------------------------
-# Aggregates
-# --------------------------------------------------------------------------------------------
-
-
 @router.get("/stats/summary", response_model=StatsSummary, summary="Fleet-level distribution")
 def stats_summary(
     db: DbSession = Depends(get_db),
@@ -632,7 +590,7 @@ def stats_summary(
     salted with automation produces a second cluster up against 1.0. That shape is much harder for a
     patched client to forge convincingly than any single report is (see `docs/backend.md`).
     """
-    del settings  # documented dependency; no setting affects this response
+    del settings
 
     where = [AnalysisResult.received_at >= since] if since else []
 
@@ -657,9 +615,6 @@ def stats_summary(
         or 0
     )
 
-    # Gestures across the fleet: per-session maxima added up, for the reason in
-    # `_gestures_by_installation`. This is the "how many taps has anyone made" number, and it is the
-    # only tap figure the stored data can honestly produce.
     per_session_gestures = (
         select(func.max(AnalysisResult.gesture_count).label("gestures"))
         .where(*where)
@@ -670,8 +625,6 @@ def stats_summary(
         db.scalar(select(func.coalesce(func.sum(per_session_gestures.c.gestures), 0))) or 0
     )
 
-    # Ten 0.1-wide buckets. Grouped by score in SQL — the scores are quantized to three decimals,
-    # so the number of distinct values is bounded and the individual rows never come back.
     histogram = [0] * 10
     for score, count in db.execute(
         select(AnalysisResult.automation_score, func.count())
@@ -680,8 +633,6 @@ def stats_summary(
     ):
         histogram[min(9, int(float(score) * 10))] += count
 
-    # Reported so an operator can see how much of the fleet is using an accessibility service —
-    # it is context for interpreting the rest of the numbers, never a risk input (§49).
     accessibility_sessions = (
         db.scalar(
             select(func.count(func.distinct(AnalysisResult.session_id))).where(

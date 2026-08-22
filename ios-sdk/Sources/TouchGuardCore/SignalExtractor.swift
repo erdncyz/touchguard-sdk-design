@@ -8,8 +8,6 @@ import Foundation
 /// UNKNOWN/UNAVAILABLE, never a risk number. Absence must never look like guilt.
 enum SignalExtractor {
 
-    // ---- 5.1 timing ------------------------------------------------------------------------
-
     static let intervalCvRef = 0.35
     static let durationCvRef = 0.25
     static let intervalEntropyRef = 0.60
@@ -37,8 +35,7 @@ enum SignalExtractor {
         if gestures.count > 1 {
             for j in 0..<(gestures.count - 1) {
                 let gap = gestures[j + 1].tStart - gestures[j].tEnd
-                // Idle gaps are not behavior: a user who put the phone down for five minutes has
-                // not told us anything about how they touch the screen.
+
                 if gap >= 0.0 && gap <= idleGapMaxS { intervals.append(gap) }
             }
         }
@@ -47,7 +44,6 @@ enum SignalExtractor {
             durations.append(g.duration)
         }
 
-        // Term order is fixed because it fixes the summation order, and therefore parity.
         var terms: [Term] = []
 
         if intervals.count >= timingMinIntervals {
@@ -61,8 +57,6 @@ enum SignalExtractor {
             var ms: [Double] = []
             for i in intervals { ms.append(Primitives.roundHalfUp(i * 1000.0)) }
 
-            // Catches the *jittered* script that intervalCv misses: sleep(choice(100,200,300))
-            // has a healthy CV, but every interval still lands on a 100 ms grid.
             var bestQ = -1.0
             for grid in quantGridsMs {
                 let g = Double(grid)
@@ -111,8 +105,6 @@ enum SignalExtractor {
         return idx
     }
 
-    // ---- 5.2 repetition --------------------------------------------------------------------
-
     static let shapeRef = 0.35
     static let positionRef = 0.05
     static let durationRelRef = 0.30
@@ -138,8 +130,6 @@ enum SignalExtractor {
 
         let window = Array(gestures.suffix(repetitionWindow))
 
-        // Grouped by type, and the groups are visited in ascending type-name order so the
-        // similarity list is accumulated in a fixed sequence — again, parity.
         var byType: [GestureType: [Gesture]] = [:]
         for g in window { byType[g.type, default: []].append(g) }
         let types = byType.keys.sorted { $0.rawValue < $1.rawValue }
@@ -194,12 +184,7 @@ enum SignalExtractor {
 
                     if let s = Primitives.weightedMean(terms) {
                         sims.append(s)
-                        // Duplicate status is claimed for PATH pairs only. A tap pair offers
-                        // just two comparable dimensions (position, duration), and across the
-                        // hundreds of pairs a long session produces, genuine human taps
-                        // coincidentally match on both often enough to flag a real user who
-                        // pressed one button 32 times. A path pair must also agree on shape
-                        // and velocity. Four agreeing dimensions is evidence; two is chance.
+
                         if isPath && s >= dupSimilarity {
                             dupFlags[i] = true
                             dupFlags[j] = true
@@ -214,15 +199,9 @@ enum SignalExtractor {
         if sims.count < repetitionMinPairs { return .unknown }
 
         let m = Primitives.mean(sims)
-        // Fraction of GESTURES with at least one near-duplicate partner — not of pairs. A replay
-        // tool cycling a library of 5 recordings across 20 gestures yields only ~16% duplicate
-        // *pairs*, and that figure keeps falling as the library grows, so a pair-fraction
-        // threshold is defeated by simply recording more. The same session has 100% duplicated
-        // *gestures*, which is invariant to library size.
+
         let dupGestureFraction = Double(duplicatedGestures) / Double(totalGestures)
 
-        // max(), not a blend: a replay firing 5 identical gestures among 20 varied ones barely
-        // moves the mean but saturates the duplicate fraction.
         let value = Swift.max(
             Primitives.clamp01((m - repetitionMeanFloor) / repetitionMeanSpan),
             Primitives.clamp01(dupGestureFraction / dupFractionRef)
@@ -232,8 +211,6 @@ enum SignalExtractor {
         detail.put("dupGestureFraction", dupGestureFraction)
         return .available(value)
     }
-
-    // ---- 5.3 trajectory --------------------------------------------------------------------
 
     static let pathEfficiencyFloor = 0.97
     static let pathEfficiencySpan = 0.03
@@ -266,10 +243,7 @@ enum SignalExtractor {
         let medSamples = Primitives.median(candidates.map { Double($0.sampleCount) })
         detail.put("medianSampleCount", medSamples)
         if medSamples < Double(trajMinSamples) {
-            // Android coalesces MOVE events under load, and some devices deliver 2–3 points for
-            // a real human swipe. Straightness and velocity variance computed on 3 points look
-            // exactly like a scripted linear drag. When the sampling is too sparse to tell the
-            // difference, the honest answer is "no signal" — not "looks robotic".
+
             return .unavailable
         }
 
@@ -309,9 +283,6 @@ enum SignalExtractor {
                 }
             }
 
-            // Requires >= 12 samples: "no direction reversals were observed" is only evidence of
-            // machine-like motion if the sampling was dense enough to have observed one. Below
-            // that the term is dropped rather than defaulting to risk 1.0.
             if g.sampleCount >= microMinSamples {
                 var angles: [Double] = []
                 for i in 0..<(g.sampleCount - 1) {
@@ -348,12 +319,9 @@ enum SignalExtractor {
 
         if perGesture.count < trajMinGestures { return .unknown }
         detail.put("gestures", Double(perGesture.count))
-        // Median, not mean, so one genuinely straight human flick among ten curved ones cannot
-        // drag the signal up on its own.
+
         return .available(Primitives.median(perGesture))
     }
-
-    // ---- 5.4 coordinate --------------------------------------------------------------------
 
     /// ≈1.7 px on a 1440×3120 screen: this detects bit-identical injected coordinates, not
     /// "the user pressed the same button". Human finger placement varies by far more.
@@ -396,8 +364,6 @@ enum SignalExtractor {
         }
         let rate = Double(repeats) / Double(n)
 
-        // Grid binning is the one place normalized (anisotropic) space is correct: the grid is
-        // defined on the screen rectangle, not on distances.
         var counts = [Int](repeating: 0, count: gridX * gridY)
         for i in 0..<n {
             let nx = startsX[i] * screen.diagonal / Double(screen.width)
@@ -419,8 +385,6 @@ enum SignalExtractor {
         guard let value else { return .unknown }
         return .available(value)
     }
-
-    // ---- 5.5 environment (capability-gated) ------------------------------------------------
 
     static let pressureCvRef = 0.23
     static let flatFractionRef = 0.50

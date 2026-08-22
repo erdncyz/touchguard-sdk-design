@@ -182,11 +182,8 @@ final class TelemetryEnvelopeTests: XCTestCase {
         }
     }
 
-    // MARK: Determinism
-
     func testEncodingIsByteStable() throws {
-        // `.sortedKeys` is what lets the signature cover exactly the bytes that go on the wire: if
-        // two encodings of one payload could differ, a signature would verify only by luck.
+
         let payload = Payloads.balanced()
         XCTAssertEqual(try TelemetryEnvelope.encode(payload), try TelemetryEnvelope.encode(payload))
     }

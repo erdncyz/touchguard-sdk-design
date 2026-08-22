@@ -40,9 +40,7 @@ from ..security import (
 log = logging.getLogger("touchguard.ingest")
 router = APIRouter(tags=["ingest"])
 
-#: Starlette renamed its 413 constant; the number is the stable name.
 HTTP_413_TOO_LARGE = 413
-
 
 @router.post(
     "/results",
@@ -78,7 +76,6 @@ async def post_results(
         scope="ip",
     )
 
-    # Everything below is blocking (SQLAlchemy, HMAC) and so runs off the event loop.
     return await run_in_threadpool(
         _handle,
         db=db,
@@ -93,7 +90,6 @@ async def post_results(
         now_monotonic=now_monotonic,
         response=response,
     )
-
 
 def _handle(
     *,
@@ -130,16 +126,12 @@ def _handle(
     try:
         payload = TelemetryIn.model_validate_json(body)
     except ValidationError as exc:
-        # 400 rather than FastAPI's default 422: to a mobile SDK this is "the server rejected the
-        # shape", and the errors are echoed so an integrator can see which field without the body
-        # ever being logged.
+
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail={
                 "error": "schema validation failed",
-                # `include_input=False` is the important one: without it a rejected payload is
-                # echoed back into a response body and a log line. `include_context=False` drops the
-                # raw exception objects, which are not serializable anyway.
+
                 "violations": exc.errors(
                     include_url=False, include_input=False, include_context=False
                 ),
@@ -167,8 +159,6 @@ def _handle(
             detail="Idempotency-Key was already used with a different body",
         ) from exc
 
-    # Never the body, and never the userId: a log line is a copy of the data with weaker access
-    # control than the table it came from.
     log.info(
         "ingest installation=%s session=%s classification=%s created=%s",
         payload.installationId,
@@ -177,7 +167,6 @@ def _handle(
         created,
     )
     return IngestAccepted(receivedAt=row.received_at)
-
 
 async def _read_body(request: Request, settings: Settings) -> bytes:
     declared = request.headers.get("content-length")
@@ -191,13 +180,12 @@ async def _read_body(request: Request, settings: Settings) -> bytes:
             ) from exc
 
     body = await request.body()
-    # Checked again after reading: Content-Length is a claim, and a chunked request has none.
+
     if len(body) > settings.max_body_bytes:
         raise HTTPException(HTTP_413_TOO_LARGE, detail="body too large")
     if not body:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="empty body")
     return body
-
 
 def _enforce(decision, response: Response, *, scope: str) -> None:
     if decision.allowed:

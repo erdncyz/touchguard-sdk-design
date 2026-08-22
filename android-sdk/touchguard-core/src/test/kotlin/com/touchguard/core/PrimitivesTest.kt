@@ -20,7 +20,7 @@ class PrimitivesTest {
 
     @Test
     fun `clamp01 maps NaN to zero rather than propagating it`() {
-        // min/max propagate NaN differently across platforms, so this case is defined explicitly.
+
         assertEquals(0.0, Primitives.clamp01(Double.NaN), 0.0)
         assertEquals(0.0, Primitives.clamp01(-1.5), 0.0)
         assertEquals(1.0, Primitives.clamp01(2.0), 0.0)
@@ -31,7 +31,7 @@ class PrimitivesTest {
 
     @Test
     fun `sd uses the sample denominator`() {
-        // Population sd of [2,4,4,4,5,5,7,9] is 2.0; the sample sd is sqrt(32/7).
+
         val v = listOf(2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0)
         assertEquals(kotlin.math.sqrt(32.0 / 7.0), Primitives.sd(v)!!, eps)
         assertNull("a single sample has no dispersion", Primitives.sd(listOf(1.0)))
@@ -44,7 +44,7 @@ class PrimitivesTest {
         assertNull(Primitives.cv(listOf(-1.0, 1.0)))
         assertNull(Primitives.cv(listOf(5.0)))
         assertEquals(0.0, Primitives.cv(listOf(4.0, 4.0))!!, 0.0)
-        // Uses |mean|, so a negative mean cannot yield a negative coefficient.
+
         assertTrue(Primitives.cv(listOf(-2.0, -6.0))!! > 0.0)
     }
 
@@ -57,23 +57,19 @@ class PrimitivesTest {
 
     @Test
     fun `entropy normalizes by min of sample count and bin count`() {
-        // 4 samples spread over 4 of 16 bins is maximal entropy *for 4 samples*. Normalizing by
-        // log2(16) would report 0.5 and invent automation risk out of a small sample.
+
         val counts = IntArray(16)
         for (i in 0 until 4) counts[i] = 1
         assertEquals(1.0, Primitives.normalizedEntropy(counts, 4, 16), eps)
 
-        // All 8 samples in one bin: zero entropy, the maximally suspicious reading.
         val single = IntArray(16)
         single[3] = 8
         assertEquals(0.0, Primitives.normalizedEntropy(single, 8, 16), eps)
 
-        // A single sample cannot exhibit dispersion at all; the denominator would be log2(1)=0.
         val one = IntArray(16)
         one[0] = 1
         assertEquals(0.0, Primitives.normalizedEntropy(one, 1, 16), 0.0)
 
-        // Uneven spread lands strictly between.
         val uneven = IntArray(16)
         uneven[0] = 3
         uneven[1] = 1
@@ -94,14 +90,13 @@ class PrimitivesTest {
         assertEquals(0.0, Primitives.wrapAngle(-2.0 * PI), eps)
         assertEquals(0.1, Primitives.wrapAngle(2.0 * PI + 0.1), eps)
         assertEquals(-0.1, Primitives.wrapAngle(-2.0 * PI - 0.1), eps)
-        // A near-reversal must read as a large turn in *some* direction, never as a small one.
+
         assertTrue(abs(Primitives.wrapAngle(PI - 0.01)) > 3.0)
     }
 
     @Test
     fun `weightedMean renormalizes over the terms it is given`() {
-        // Absence never raises risk: dropping the 1.0 term lowers the result rather than
-        // defaulting it to anything.
+
         val both = Primitives.weightedMean(listOf(Term(0.3, 0.0), Term(0.7, 1.0)))!!
         assertEquals(0.7, both, eps)
         val onlyLow = Primitives.weightedMean(listOf(Term(0.3, 0.0)))!!
@@ -134,7 +129,6 @@ class PrimitivesTest {
         val single = Paths.resample32(doubleArrayOf(0.5), doubleArrayOf(0.25))
         assertTrue(single.xs.all { it == 0.5 } && single.ys.all { it == 0.25 })
 
-        // A zero-length path (all samples identical) must not divide by total length.
         val still = Paths.resample32(DoubleArray(5) { 0.3 }, DoubleArray(5) { 0.7 })
         assertTrue(still.xs.all { it == 0.3 } && still.ys.all { it == 0.7 })
 
@@ -144,7 +138,7 @@ class PrimitivesTest {
 
     @Test
     fun `shape normalization removes position and scale but keeps form`() {
-        // The same L-shape, translated and scaled 10x, must normalize to the same points.
+
         val ax = doubleArrayOf(0.0, 0.0, 0.0, 0.1, 0.2)
         val ay = doubleArrayOf(0.0, 0.1, 0.2, 0.2, 0.2)
         val bx = DoubleArray(5) { ax[it] * 10.0 + 3.0 }
@@ -154,7 +148,6 @@ class PrimitivesTest {
         val b = Paths.shapeNormalize(Paths.resample32(bx, by))
         assertEquals(0.0, Paths.meanPointDistance(a, b), 1e-9)
 
-        // A different form must not collapse onto it.
         val cx = doubleArrayOf(0.0, 0.05, 0.1, 0.15, 0.2)
         val cy = doubleArrayOf(0.0, 0.05, 0.1, 0.15, 0.2)
         val c = Paths.shapeNormalize(Paths.resample32(cx, cy))
@@ -163,8 +156,7 @@ class PrimitivesTest {
 
     @Test
     fun `mean perpendicular deviation is invariant to sampling density`() {
-        // The property that motivated choosing this measure over per-segment direction change:
-        // the same physical bow must read the same whether the OS delivered 5 points or 40.
+
         fun arc(n: Int): Pair<DoubleArray, DoubleArray> {
             val xs = DoubleArray(n) { it / (n - 1.0) }
             val ys = DoubleArray(n) { 0.2 * xs[it] * (1.0 - xs[it]) }
@@ -176,14 +168,12 @@ class PrimitivesTest {
         val fine = Paths.meanPerpDeviation(x40, y40)!!
         assertEquals("bow measured at two densities", fine, coarse, 0.002)
 
-        // A dead straight line bows not at all — the scripted-swipe reading.
         val straight = Paths.meanPerpDeviation(
             DoubleArray(20) { it / 19.0 },
             DoubleArray(20) { it / 19.0 },
         )!!
         assertEquals(0.0, straight, 1e-12)
 
-        // Undefined for a closed loop, where there is no chord to deviate from.
         assertNull(
             Paths.meanPerpDeviation(
                 doubleArrayOf(0.0, 1.0, 1.0, 0.0, 0.0),

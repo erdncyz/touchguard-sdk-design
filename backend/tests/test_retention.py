@@ -12,14 +12,12 @@ from app.retention import purge
 
 from .conftest import payload
 
-
 def _age_everything(db, *, days: int) -> None:
     """Backdate the stored history, standing in for time passing."""
     when = datetime.now(UTC) - timedelta(days=days)
     db.execute(update(AnalysisResult).values(received_at=when))
     db.execute(update(Session).values(first_received_at=when, last_received_at=when))
     db.commit()
-
 
 def test_history_past_the_window_is_deleted_and_identity_is_kept(api, db_session):
     installation_id = uuid.uuid4()
@@ -33,18 +31,15 @@ def test_history_past_the_window_is_deleted_and_identity_is_kept(api, db_session
     assert report.results == 2
     assert report.sessions == 2
     assert db_session.scalar(select(func.count()).select_from(AnalysisResult)) == 0
-    # Installations and users survive. They hold no behavioral data, and deleting the installation
-    # row would make a still-installed app look brand new on its next report.
+
     assert db_session.get(Installation, installation_id) is not None
     assert db_session.scalar(select(func.count()).select_from(User)) == 1
-
 
 def test_recent_history_is_untouched(api, db_session):
     api.post(payload())
     report = purge(db_session, now=datetime.now(UTC), retention_days=90)
     assert report.results == 0
     assert db_session.scalar(select(func.count()).select_from(AnalysisResult)) == 1
-
 
 def test_an_old_session_still_receiving_reports_survives(api, db_session):
     """A long-lived session is not stale history. Only its expired *results* go."""
@@ -60,7 +55,6 @@ def test_an_old_session_still_receiving_reports_survives(api, db_session):
     assert db_session.get(Session, session_id) is not None
     assert db_session.scalar(select(func.count()).select_from(AnalysisResult)) == 1
 
-
 def test_expired_nonces_are_swept(api, db_session):
     api.post(payload())
     db_session.execute(
@@ -71,7 +65,6 @@ def test_expired_nonces_are_swept(api, db_session):
     report = purge(db_session, now=datetime.now(UTC), retention_days=90)
     assert report.nonces == 1
     assert db_session.scalar(select(func.count()).select_from(RequestNonce)) == 0
-
 
 def test_purge_is_idempotent(api, db_session):
     api.post(payload())

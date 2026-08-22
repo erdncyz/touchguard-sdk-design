@@ -20,20 +20,15 @@ from .config import Settings
 from .models import AnalysisResult, Classification, Installation, PrivacyMode, Session, User
 from .schemas import TelemetryIn
 
-
 def _epoch_millis_to_dt(millis: int) -> datetime:
     return datetime.fromtimestamp(millis / 1000.0, tz=UTC)
 
-
 def _score(value: float) -> Decimal:
-    # Quantized to the three decimals the column holds, so what comes back out of a query equals
-    # what a later re-POST would compare against.
-    return Decimal(str(round(value, 3)))
 
+    return Decimal(str(round(value, 3)))
 
 class DuplicateIdempotencyKey(Exception):
     """Same key, different body — the caller reused a key it should not have."""
-
 
 def ingest_result(
     db: DbSession,
@@ -53,7 +48,7 @@ def ingest_result(
         if existing is not None:
             if existing.body_sha256 != body_sha256:
                 raise DuplicateIdempotencyKey(idempotency_key)
-            # A retry of a request that already landed. Same answer, no second row.
+
             return existing, False
 
     user = _upsert_user(db, payload.userId, received_at)
@@ -89,8 +84,6 @@ def ingest_result(
     )
     db.add(row)
 
-    # The session's denormalized "latest" is overwritten unconditionally: received_at is the server
-    # clock, so the request being handled is by definition the most recent one.
     session.latest_classification = row.classification
     session.latest_automation_score = row.automation_score
     session.latest_confidence = row.confidence
@@ -102,11 +95,9 @@ def ingest_result(
     db.flush()
     return row, True
 
-
 def _upsert_user(db: DbSession, external_user_id: str | None, now: datetime) -> User | None:
     if external_user_id is None:
-        # Anonymous traffic creates no user row. The installation still gets one, so the behavior
-        # is recorded — it is simply not attributed to anybody.
+
         return None
     user = db.scalar(select(User).where(User.external_user_id == external_user_id))
     if user is None:
@@ -116,7 +107,6 @@ def _upsert_user(db: DbSession, external_user_id: str | None, now: datetime) -> 
     else:
         user.last_seen_at = now
     return user
-
 
 def _upsert_installation(
     db: DbSession,
@@ -131,9 +121,6 @@ def _upsert_installation(
         installation = Installation(id=payload.installationId, first_seen_at=now)
         db.add(installation)
 
-    # Device fields are last-write-wins: an OS upgrade or an app update should update the row, not
-    # fork it. None is treated as "not reported this time" and leaves the previous value alone,
-    # because a feature that went unavailable is not a feature that changed.
     for column, value in (
         ("platform", device.platform),
         ("device_manufacturer", device.manufacturer),
@@ -156,8 +143,7 @@ def _upsert_installation(
 
     previously_anonymous = installation.user_id is None
     if user is not None and installation.user_id != user.id:
-        # A device can change hands, and a shared kiosk changes hands constantly. The installation
-        # points at whoever is logged in now; historical rows keep the user they were reported with.
+
         installation.user_id = user.id
         db.flush()
         if previously_anonymous and settings.retroactive_user_linking:
@@ -165,7 +151,6 @@ def _upsert_installation(
 
     db.flush()
     return installation
-
 
 def _relabel_anonymous_history(db: DbSession, installation_id: uuid.UUID, user_id: int) -> None:
     """Attribute an installation's pre-login rows to the user who just logged in.
@@ -188,7 +173,6 @@ def _relabel_anonymous_history(db: DbSession, installation_id: uuid.UUID, user_i
         .values(user_id=user_id)
     )
 
-
 def _upsert_session(
     db: DbSession,
     payload: TelemetryIn,
@@ -201,8 +185,7 @@ def _upsert_session(
         return _create_session(db, payload, installation, user, now)
 
     if session.installation_id != installation.id:
-        # A session id that already belongs to another installation is either a client bug or an
-        # attempt to graft one install's history onto another. Neither is something to merge.
+
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="sessionId already belongs to a different installation",
@@ -210,7 +193,6 @@ def _upsert_session(
     if user is not None:
         session.user_id = user.id
     return session
-
 
 def _create_session(
     db: DbSession,

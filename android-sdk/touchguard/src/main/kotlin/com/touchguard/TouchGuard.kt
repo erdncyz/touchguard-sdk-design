@@ -89,8 +89,6 @@ public object TouchGuard {
 
     private val classificationState = MutableStateFlow(TouchClassification.UNKNOWN)
 
-    // ---- lifecycle -------------------------------------------------------------------------
-
     /**
      * Prepare the SDK. Idempotent — calling it twice with the same config does nothing the second
      * time; calling it with a new config applies the new config without losing the installation id
@@ -106,8 +104,7 @@ public object TouchGuard {
             synchronized(lock) {
                 val app = context.applicationContext as? Application
                 if (app == null) {
-                    // Without an Application there is no lifecycle callback to hook, so touches
-                    // cannot be observed at all. Say so once, loudly, and stay inert.
+
                     Log.w("initialize() needs an Application context; TouchGuard stays disabled")
                     return
                 }
@@ -145,8 +142,7 @@ public object TouchGuard {
                 )
                 app.registerComponentCallbacks(componentCallbacks)
                 initialized = true
-                // Touching the installation id here rather than lazily means the one piece of
-                // persistence happens during setup, not on the touch path.
+
                 installations?.installationId()
                 Log.d("initialized")
             }
@@ -166,8 +162,7 @@ public object TouchGuard {
                 }
                 if (running) return
                 accessibility?.start()
-                // A new run is a new session: evidence from before the SDK was watching is not
-                // evidence about now.
+
                 sessions?.rotate()
                 collector?.start()
                 running = true
@@ -194,8 +189,6 @@ public object TouchGuard {
             Log.w("stop failed", t)
         }
     }
-
-    // ---- identity --------------------------------------------------------------------------
 
     /**
      * Attach a host-owned identifier to subsequent results.
@@ -267,8 +260,6 @@ public object TouchGuard {
         Log.w("sessionId failed", t)
         null
     }
-
-    // ---- results ---------------------------------------------------------------------------
 
     /** The most recent verdict. Cheap: returns the cached value, never computes. */
     @JvmStatic
@@ -358,11 +349,9 @@ public object TouchGuard {
         null
     }
 
-    // ---- internals -------------------------------------------------------------------------
-
     private val componentCallbacks = object : ComponentCallbacks2 {
         override fun onConfigurationChanged(newConfig: Configuration) {
-            // The screen diagonal defines u-space, and a fold or a rotation changes it.
+
             try {
                 collector?.onConfigurationChanged()
             } catch (t: Throwable) {
@@ -372,8 +361,7 @@ public object TouchGuard {
 
         @Deprecated("Required by ComponentCallbacks2 below API 34")
         override fun onLowMemory() {
-            // Raw touch history is the only thing worth dropping, and dropping it is safe: the
-            // verdict degrades to UNKNOWN rather than to a wrong answer.
+
             try {
                 history?.clear()
             } catch (t: Throwable) {
@@ -381,7 +369,7 @@ public object TouchGuard {
             }
         }
 
-        @Suppress("DEPRECATION") // The trim levels are deprecated; the callback is still delivered.
+        @Suppress("DEPRECATION")
         override fun onTrimMemory(level: Int) {
             if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
                 try {
@@ -396,7 +384,7 @@ public object TouchGuard {
     private fun applyConfig(incoming: TouchGuardConfig) {
         val (validated, problems) = incoming.detection.validated()
         if (problems.isNotEmpty()) {
-            // Never throw on a bad config: fall back per field, and say exactly what was replaced.
+
             for (p in problems) Log.w("config: ${p.field} ${p.message}")
         }
         config = incoming
@@ -455,8 +443,7 @@ public object TouchGuard {
                 )
                 currentTransport.send(payload)
             } catch (t: Throwable) {
-                // A reporting failure is not a detection failure. Nothing is retried here; the
-                // host's transport owns that policy.
+
                 Log.w("reporting failed", t)
             }
         }

@@ -87,7 +87,7 @@ public actor KeychainIngestKeyProvider: IngestKeyProvider {
             return cached
         }
         if let inFlight {
-            // Someone else is already asking. Await their answer rather than starting a second fetch.
+
             return try await inFlight.value
         }
 
@@ -95,8 +95,7 @@ public actor KeychainIngestKeyProvider: IngestKeyProvider {
             let fetched = try await fetch(installationId)
             guard !fetched.isEmpty else { throw IngestKeyError.emptyKey }
             if !store.setKey(fetched, forInstallation: installationId) {
-                // Not fatal: the key works for this process, it just has to be re-fetched next
-                // launch. Reported because it turns one request per install into one per launch.
+
                 logger.warn("ingest key could not be stored; it is memory-only for this process")
             }
             return fetched
@@ -112,10 +111,6 @@ public actor KeychainIngestKeyProvider: IngestKeyProvider {
         logger.debug("discarded the stored ingest key; the next report will fetch a fresh one")
     }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Storage
-// ------------------------------------------------------------------------------------------------
 
 /// Where a fetched key is kept between reports.
 ///

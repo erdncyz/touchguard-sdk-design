@@ -23,13 +23,10 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "test-v
 
 W, H = 1440, 3120
 
-
 def _strip_pressure(samples: List[Sample]) -> List[Sample]:
     return [Sample(s.pointerId, s.phase, s.t, s.x, s.y, None, None, None, None,
                    s.toolType, s.scroll) for s in samples]
 
-
-# name, category, description, width, height, samples, flags
 VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
     ("human-mixed-taps-swipes", "human",
      "34 human gestures interleaving taps and swipes: varied intervals, bowed paths, "
@@ -128,7 +125,6 @@ VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
      W, H, sc.cancelled_gestures(), {}),
 ]
 
-
 def sample_to_json(s: Sample) -> Dict[str, object]:
     out: Dict[str, object] = {"pointerId": s.pointerId, "phase": s.phase,
                               "t": s.t, "x": s.x, "y": s.y}
@@ -146,10 +142,8 @@ def sample_to_json(s: Sample) -> Dict[str, object]:
         out["scroll"] = True
     return out
 
-
 def r3(v: float) -> float:
     return round(v, 3)
-
 
 def build_vector(name: str, category: str, description: str, w: int, h: int,
                  samples: List[Sample], flags: Dict[str, bool]) -> Dict[str, object]:
@@ -164,8 +158,7 @@ def build_vector(name: str, category: str, description: str, w: int, h: int,
         entry: Dict[str, object] = {"availability": avail}
         if avail == AVAILABLE and value is not None:
             if guard:
-                # Ranges, not exact values: a guard vector's contract is "stays below the
-                # line", which must survive recalibration without regenerating the file.
+
                 entry["value"] = {"min": 0.0, "max": r3(min(1.0, value + 0.15))}
             else:
                 entry["value"] = r3(value)
@@ -199,7 +192,6 @@ def build_vector(name: str, category: str, description: str, w: int, h: int,
     vector["samples"] = [sample_to_json(s) for s in samples]
     vector["expected"] = expected
     return vector
-
 
 def main() -> int:
     check = "--check" in sys.argv
@@ -253,7 +245,6 @@ def main() -> int:
         return 1
     print(f"\n{len(VECTORS)} vectors {'verified' if check else 'written'} -> {out_dir}")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

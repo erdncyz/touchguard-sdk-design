@@ -1,14 +1,5 @@
 <!DOCTYPE html>
-<!--
-  The TouchGuard operator console. One page, no build step, no dependencies: it is served by the
-  same FastAPI app it reads from, so there is nothing to install and no second thing to deploy.
-  See app/routers/ui.py for why the script and styles are separate files (CSP) and why there is no
-  login form of any kind: the read endpoints are open, so the URL is the whole entry condition.
 
-  It answers four questions and deliberately no more: how many gestures arrived, how many looked
-  human, how many looked like automation, and from which device. Everything else the API returns is
-  still at /docs — a console that shows every field is one nobody can read at a glance.
--->
 <html lang="en">
 <head>
   <meta charset="utf-8">

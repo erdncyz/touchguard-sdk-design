@@ -33,17 +33,14 @@ CASES = [
     ("cancelled-gestures",     sc.cancelled_gestures(),                 1440, 3120, False),
 ]
 
-# the no-pressure variant needs pressure and contact area stripped
 _idx = [i for i, c in enumerate(CASES) if c[0] == "fp-no-pressure-device"][0]
 CASES[_idx] = ("fp-no-pressure-device",
                [Sample(s.pointerId, s.phase, s.t, s.x, s.y, None, None, None, None,
                        s.toolType, s.scroll) for s in sc.human_mixed(seed=777)],
                1440, 3120, False)
 
-
 def fmt(v, a):
     return f"{'--   ' if v is None else f'{v:.3f}'}/{a[:2]}"
-
 
 print(f"{'scenario':<24} {'class':<11} {'score':>6} {'conf':>6} {'n':>3}  "
       f"{'timing':>9} {'repet':>9} {'traject':>9} {'coord':>9} {'env':>9}")

@@ -39,8 +39,6 @@ router = APIRouter(tags=["ui"], include_in_schema=False)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-#: Locked down to what the console actually needs: its own two assets and its own origin's API.
-#: No inline script, no external anything, cannot be framed, cannot submit a form anywhere.
 CSP = (
     "default-src 'none'; "
     "script-src 'self'; "
@@ -58,20 +56,16 @@ _HEADERS = {
     "X-Frame-Options": "DENY",
 }
 
-
 def _asset(name: str, media_type: str) -> FileResponse:
     return FileResponse(STATIC_DIR / name, media_type=media_type, headers=_HEADERS)
-
 
 @router.get("/ui", summary="Operator console")
 def console() -> FileResponse:
     return _asset("index.html", "text/html; charset=utf-8")
 
-
 @router.get("/ui/app.css", summary="Console stylesheet")
 def stylesheet() -> FileResponse:
     return _asset("app.css", "text/css; charset=utf-8")
-
 
 @router.get("/ui/app.js", summary="Console script")
 def script() -> FileResponse:

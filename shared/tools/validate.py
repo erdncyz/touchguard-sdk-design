@@ -20,7 +20,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.normpath(os.path.join(HERE, ".."))
 SCHEMA_DIR = os.path.join(SHARED, "schemas")
 
-
 def load_registry():
     from referencing import Registry, Resource
 
@@ -28,19 +27,16 @@ def load_registry():
     for path in sorted(glob.glob(os.path.join(SCHEMA_DIR, "*.json"))):
         schema = json.load(open(path, encoding="utf-8"))
         resource = Resource.from_contents(schema)
-        # register under both the canonical $id and the bare filename, since the schemas
-        # cross-reference each other by relative filename
+
         resources.append((schema["$id"], resource))
         resources.append((os.path.basename(path), resource))
     return Registry().with_resources(resources)
-
 
 def validator_for(schema_name: str):
     from jsonschema import Draft202012Validator
 
     schema = json.load(open(os.path.join(SCHEMA_DIR, schema_name), encoding="utf-8"))
     return Draft202012Validator(schema, registry=load_registry())
-
 
 def main() -> int:
     try:
@@ -50,9 +46,7 @@ def main() -> int:
         return 0
 
     failures: List[str] = []
-    # index.json is the authoritative list, here and in both native parity suites. A glob would
-    # also pick up whatever else lives in that directory — the backend's payload-example.json does
-    # — and report it as a broken vector rather than as the unrelated file it is.
+
     vector_dir = os.path.join(SHARED, "test-vectors")
     index = json.load(open(os.path.join(vector_dir, "index.json"), encoding="utf-8"))
     paths = [os.path.join(vector_dir, f"{entry['name']}.json") for entry in index["vectors"]]
@@ -74,8 +68,6 @@ def main() -> int:
                 print(f"     at {list(err.path)}: {err.message[:200]}")
             continue
 
-        # The release gate that matters most: no false-positive guard may classify as
-        # AUTOMATION. Checked here as data, independently of either native test suite.
         if vector.get("category") == "false-positive-guard":
             if vector["expected"]["classification"] == "AUTOMATION":
                 guard_violations.append(name)
@@ -93,7 +85,6 @@ def main() -> int:
 
     print(f"\n{len(paths)} vectors valid; false-positive gate holds")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

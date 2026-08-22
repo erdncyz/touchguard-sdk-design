@@ -74,8 +74,7 @@ class AnalyzerTest {
 
     @Test
     fun `the same input with accessibility active is not called automation`() {
-        // A person driving the app with Switch Access produces exactly this event shape. The
-        // verdict must retreat to UNKNOWN rather than accuse them.
+
         val history = GestureHistory(100)
         fixedTaps(24).forEach { history.add(it) }
         val analyzer = Analyzer(history, StepClock())
@@ -99,8 +98,7 @@ class AnalyzerTest {
 
     @Test
     fun `an unknown screen size does not raise risk`() {
-        // Absence of a feature must never look like guilt: with no geometry the spatial signals
-        // report UNAVAILABLE and their weight is renormalized away.
+
         val history = GestureHistory(100)
         fixedTaps(24).forEach { history.add(it) }
         val analyzer = Analyzer(history, StepClock())
@@ -154,7 +152,6 @@ class AnalyzerTest {
         assertEquals(0.75, fixed.automationThreshold, 0.0)
         assertEquals(0.60, fixed.minimumConfidence, 0.0)
 
-        // And the repaired config still runs.
         val history = GestureHistory(100)
         fixedTaps(24).forEach { history.add(it) }
         val result = Analyzer(history, StepClock()).evaluateNow(screen, fixed, false)

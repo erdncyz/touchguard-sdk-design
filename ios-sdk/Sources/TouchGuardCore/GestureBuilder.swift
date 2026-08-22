@@ -101,7 +101,7 @@ public final class GestureBuilder {
             return nil
         }
 
-        guard let g = open else { return nil } // stray sample with no open gesture
+        guard let g = open else { return nil }
 
         if s.phase == .move {
             if s.pointerId == primaryPointer { g.append(ux, uy, s) }
@@ -110,7 +110,6 @@ public final class GestureBuilder {
             return nil
         }
 
-        // UP or CANCEL
         if s.pointerId == primaryPointer { g.append(ux, uy, s) }
         g.tEnd = s.t
         if s.phase == .cancel { g.cancelled = true }
@@ -144,8 +143,7 @@ public final class GestureBuilder {
         if g.maxPointers > 1 { return .multiTouch }
         if g.scrollTagged { return .scroll }
         if !screen.spatialOk {
-            // Without a screen size, displacement is unmeasurable, so tap and swipe cannot be
-            // separated. Duration is still trustworthy, so a long press still resolves.
+
             return duration > Self.longPressSeconds ? .longPress : .unknown
         }
 

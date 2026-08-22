@@ -68,7 +68,6 @@ router = APIRouter(
     },
 )
 
-
 def _rate_limit(request: Request, response: Response, settings: Settings) -> None:
     """Per-IP, sharing the ingest limiter.
 
@@ -86,7 +85,6 @@ def _rate_limit(request: Request, response: Response, settings: Settings) -> Non
         detail="rate limit exceeded (ip)",
         headers={"Retry-After": str(decision.retry_after)},
     )
-
 
 @router.post(
     "/installations/{installation_id}/key",
@@ -123,20 +121,15 @@ def issue_installation_key(
     if row is None:
         db.add(InstallationKey(installation_id=installation_id, secret=secret, created_at=now))
     else:
-        # Overwrite in place and clear any revocation: one live key per installation, so a revoked
-        # installation coming back through a legitimate re-provision is not stuck.
+
         row.secret = secret
         row.revoked_at = None
 
-    # The secret is never logged, and neither is the credential that asked for it. That an id was
-    # provisioned is operationally necessary; the value would make the log line a copy of the
-    # credential store with weaker access control.
     log.info("provisioned ingest key installation=%s rotated=%s", installation_id, rotated)
 
     return IngestKeyIssued(
         installationId=installation_id, secret=secret, issuedAt=now, rotated=rotated
     )
-
 
 @router.delete(
     "/installations/{installation_id}/key",
@@ -162,8 +155,6 @@ def revoke_installation_key(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no key for this installation")
 
-    # Idempotent: revoking twice keeps the first timestamp, which is when the key actually stopped
-    # working. Overwriting it would move the audit trail forward on a repeated request.
     if row.revoked_at is None:
         row.revoked_at = datetime.now(UTC)
     log.info("revoked ingest key installation=%s", installation_id)

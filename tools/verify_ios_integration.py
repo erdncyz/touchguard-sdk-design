@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 """Answer one question about a host app's integration: *are its reports actually landing?*
 
 Runs on the **host**, not in the container, because most of what goes wrong is outside the backend:
@@ -45,21 +45,12 @@ from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# Compose's development defaults. None of these can exist in a production deployment: the app refuses
-# to boot with a shared ingest key under TG_ENVIRONMENT=production.
 DEFAULT_INGEST_KEY = "dev-shared-ingest-key"
 DEFAULT_PROVISIONING_KEY = "dev-provisioning-key"
 
-# The five the engine emits, and the five the backend's SignalsIn accepts. A sixth name in either
-# place is a 400 on every BALANCED report, so this tool sends all five on purpose.
 SIGNAL_NAMES = ("timing", "repetition", "trajectory", "coordinate", "environment")
 
 PROBE_USER = "tg_verify_probe"
-
-
-# ------------------------------------------------------------------------------------------------
-# Output
-# ------------------------------------------------------------------------------------------------
 
 class Console:
     """Plain text with a pass/fail column. Colour only when stdout is a terminal."""
@@ -96,11 +87,6 @@ class Console:
     def note(self, text: str) -> None:
         print("       " + text)
 
-
-# ------------------------------------------------------------------------------------------------
-# HTTP
-# ------------------------------------------------------------------------------------------------
-
 class Reply:
     def __init__(self, status: int, body: bytes) -> None:
         self.status = status
@@ -116,7 +102,6 @@ class Reply:
     def text(self) -> str:
         return self.body.decode(errors="replace")[:400]
 
-
 def request(url: str, method: str = "GET", body: bytes = None, headers: dict = None,
             timeout: float = 6.0) -> Reply:
     """One round trip. An HTTP error status is a Reply, not an exception — a 401 is data here.
@@ -131,15 +116,9 @@ def request(url: str, method: str = "GET", body: bytes = None, headers: dict = N
     except urllib.error.HTTPError as error:
         return Reply(error.code, error.read())
 
-
-# ------------------------------------------------------------------------------------------------
-# Signing — the same construction as backend/app/security.py and the SDK's transport
-# ------------------------------------------------------------------------------------------------
-
 def sign(body: bytes, timestamp: int, nonce: str, key: str) -> str:
     signing_string = "%d.%s.%s" % (timestamp, nonce, hashlib.sha256(body).hexdigest())
     return hmac.new(key.encode(), signing_string.encode(), hashlib.sha256).hexdigest()
-
 
 def signed_headers(body: bytes, installation: str, key: str, *,
                    timestamp: int = None, nonce: str = None) -> dict:
@@ -152,7 +131,6 @@ def signed_headers(body: bytes, installation: str, key: str, *,
         "X-TG-Nonce": nonce,
         "X-TG-Signature": sign(body, timestamp, nonce, key),
     }
-
 
 def envelope(installation: str, *, user_id: str = PROBE_USER, session: str = None,
              classification: str = "HUMAN", score: float = 0.21, extra: dict = None) -> bytes:
@@ -186,7 +164,7 @@ def envelope(installation: str, *, user_id: str = PROBE_USER, session: str = Non
         "sessionStartedAt": now_ms - 30_000,
         "privacyMode": "BALANCED",
         "context": "NONE",
-        # All five, so a rename on either side shows up here rather than in production.
+
         "signals": {name: {"availability": "AVAILABLE", "value": 0.1 + i * 0.05}
                     for i, name in enumerate(SIGNAL_NAMES)},
         "gestureTypeCounts": {"TAP": 8, "SWIPE": 4},
@@ -198,13 +176,7 @@ def envelope(installation: str, *, user_id: str = PROBE_USER, session: str = Non
         body.update(extra)
     return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
 
-
-# ------------------------------------------------------------------------------------------------
-# Discovery — what the app is configured to do, and what the machine is actually serving
-# ------------------------------------------------------------------------------------------------
-
 SKIP_DIRS = {".git", "node_modules", "Pods", "build", "DerivedData", ".build", "Carthage", ".venv"}
-
 
 def find_app_config(explicit: str = None) -> Path:
     """Locate the host app's TouchGuard wiring.
@@ -233,7 +205,6 @@ def find_app_config(explicit: str = None) -> Path:
                     return Path(depth_root) / name
     return None
 
-
 def read_app_config(path: Path) -> dict:
     """Pull the base URL and the ingest key out of the Swift source.
 
@@ -243,10 +214,9 @@ def read_app_config(path: Path) -> dict:
     """
     text = path.read_text(errors="replace")
     found = {}
-    # The local-rig URL and key live behind `#if DEBUG`, under whichever of these names the host app
-    # uses. Several spellings because this file is the integrator's, not ours, and it gets renamed.
+
     url = re.search(
-        # `= "https://…"` and `= URL(string: "https://…")` are both spellings integrations use.
+
         r'(?:ingestBaseURL|baseURL|backendBaseURL|localBaseURL)\s*(?::[^=\n]*)?=\s*'
         r'(?:URL\(string:\s*)?"([^"]*)"',
         text,
@@ -256,11 +226,9 @@ def read_app_config(path: Path) -> dict:
     key = re.search(r'(?:devIngestKey|sharedIngestKey|ingestKey)\s*=\s*"([^"]+)"', text)
     if key:
         found["ingest_key"] = key.group(1)
-    # An app that enrolls itself carries no key at all, which changes what is worth checking: there is
-    # no constant to compare against the server, and the thing that can be wrong instead is
-    # TG_SELF_ENROLLMENT_ENABLED being off on the deployment it points at.
+
     found["self_enrolls"] = bool(re.search(r'TouchGuardEnrollment|/enroll|"enroll"', text))
-    # `return 5` inside a computed `reportInterval` counts as well as `= 5`.
+
     interval = re.search(r'(?:minimumReportInterval|reportInterval)[^=\n]*=\s*([0-9.]+)', text) \
         or re.search(r'(?:minimumReportInterval|reportInterval)\s*:?[^{]*\{[^}]*?return\s+([0-9.]+)', text, re.S)
     if interval:
@@ -268,13 +236,11 @@ def read_app_config(path: Path) -> dict:
     mode = re.search(r'privacyMode\s*=\s*\.(\w+)', text)
     if mode:
         found["privacy_mode"] = mode.group(1)
-    # A literal `= true` is the simple case; a production integration computes it from whether a
-    # backend URL resolved at all, which is equally correct and must not read as "off".
+
     found["remote_reporting"] = bool(
         re.search(r'enableRemoteReporting\s*=\s*(?!false\b)\S', text)
     )
     return found
-
 
 def lan_addresses() -> list:
     """The machine's own LAN addresses, in the order a phone would most likely reach them."""
@@ -290,7 +256,6 @@ def lan_addresses() -> list:
             addresses.append(value)
     return addresses
 
-
 def published_ports() -> str:
     try:
         out = subprocess.run(
@@ -300,14 +265,8 @@ def published_ports() -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
 
-
 LAN_OVERLAY_CMD = ("docker compose -f docker-compose.yml -f docker-compose.device.yml "
                    "up -d api      # then `docker compose down` when finished")
-
-
-# ------------------------------------------------------------------------------------------------
-# Preflight
-# ------------------------------------------------------------------------------------------------
 
 def check_environment(console: Console, config: dict, app_config_path: Path, app: dict) -> None:
     console.heading("1. What the app is configured to do")
@@ -324,8 +283,7 @@ def check_environment(console: Console, config: dict, app_config_path: Path, app
         console.ok("credential", "the app carries none — it enrolls at the base URL and keeps the "
                                 "key it is given in the keychain")
         if app.get("ingest_key"):
-            # Both paths present. Harmless to compile, but a key constant is readable in the bundle
-            # by anyone with the .ipa, so it should not survive into a store build.
+
             console.warn("the app also has a hardcoded ingest key, which ships in the binary",
                          "delete the constant; self-enrollment is what replaces it")
     elif app.get("ingest_key"):
@@ -348,7 +306,7 @@ def check_environment(console: Console, config: dict, app_config_path: Path, app
                      "a real device needs this machine's LAN address: " +
                      (", ".join(addresses) or "run `ipconfig getifaddr en0`"))
     elif addresses and host not in addresses:
-        # The single most common cause of "it worked yesterday": the lease moved.
+
         console.fail("the app's host %s is not one of this machine's addresses (%s)"
                      % (host, ", ".join(addresses)),
                      "update ingestBaseURL in %s — DHCP moves this" % app_config_path.name)
@@ -358,7 +316,6 @@ def check_environment(console: Console, config: dict, app_config_path: Path, app
     if app.get("interval"):
         console.ok("report interval", "%gs — expect roughly one row per %gs, not per gesture"
                    % (app["interval"], app["interval"]))
-
 
 def check_reachability(console: Console, config: dict) -> bool:
     console.heading("2. Can the app reach the backend")
@@ -375,8 +332,7 @@ def check_reachability(console: Console, config: dict) -> bool:
     try:
         reply = request(base + "/healthz", timeout=4)
     except Exception as error:
-        # This is the failure the LAN overlay exists for, so name it precisely rather than
-        # printing a socket error and leaving the operator to guess.
+
         detail = "nothing is listening on %s (%s)" % (base, error)
         if ports and "127.0.0.1" in ports and host not in ("127.0.0.1", "localhost"):
             console.fail(detail + " — the API is published on 127.0.0.1 only, so no phone "
@@ -404,12 +360,10 @@ def check_reachability(console: Console, config: dict) -> bool:
                      "never a release build")
     return True
 
-
 def enroll(base: str, installation: str) -> Reply:
     """What the app itself does: claim this installation's key with no credential at all."""
     return request("%s/v1/installations/%s/enroll" % (base, installation), "POST",
                    headers={"Content-Type": "application/json"})
-
 
 def key_for(console: Console, config: dict, installation: str) -> str:
     """The key this installation would sign with, obtained the way the app obtains it.
@@ -433,7 +387,6 @@ def key_for(console: Console, config: dict, installation: str) -> str:
                          "key some other way")
     return config["ingest_key"]
 
-
 def check_round_trip(console: Console, config: dict) -> bool:
     console.heading("3. A signed report, exactly as the app sends one")
 
@@ -454,8 +407,7 @@ def check_round_trip(console: Console, config: dict) -> bool:
         console.note(reply.text)
         return False
     elif reply.status == 400:
-        # Worth its own branch: a schema rejection means the two sides disagree about a field name,
-        # which no amount of retrying fixes and which the app would report as silence.
+
         console.fail("POST /v1/results answered 400 — the body and the schema disagree",
                      "compare the app's envelope against shared/schemas/telemetry.schema.json")
         console.note(reply.text)
@@ -465,7 +417,6 @@ def check_round_trip(console: Console, config: dict) -> bool:
         console.note(reply.text)
         return False
 
-    # The read endpoints take no credential — reaching the address is the whole requirement.
     read = request("%s/v1/users/%s" % (base, PROBE_USER))
     if read.status == 200:
         counts = (read.json() or {}).get("user", {}).get("counts", {})
@@ -474,7 +425,6 @@ def check_round_trip(console: Console, config: dict) -> bool:
         console.fail("the report was accepted but is not readable (%d)" % read.status)
 
     return True
-
 
 def check_rejections(console: Console, config: dict) -> None:
     """The controls that make a 202 mean something.
@@ -517,16 +467,12 @@ def check_rejections(console: Console, config: dict) -> None:
             "extra='forbid' is what makes the schema's privacy guarantees more than advisory")
 
     naked = request(base + "/v1/results", "POST", body, {"Content-Type": "application/json"})
-    # 400 or 401, and which one is not a security property: the signing headers are declared
-    # *required* on the route, so request validation refuses the call before the auth dependency
-    # runs. What matters is that it never reaches the database.
+
     _expect_any(console, naked, (400, 401), "an unsigned request is rejected",
                 "unauthenticated ingest means anyone can write anyone's telemetry")
 
-
 def _expect(console: Console, reply: Reply, status: int, description: str, consequence: str) -> None:
     _expect_any(console, reply, (status,), description, consequence)
-
 
 def _expect_any(console: Console, reply: Reply, statuses: tuple, description: str,
                 consequence: str) -> None:
@@ -536,7 +482,6 @@ def _expect_any(console: Console, reply: Reply, statuses: tuple, description: st
         console.fail("%s — got %d, expected %s"
                      % (description, reply.status, " or ".join(str(s) for s in statuses)),
                      consequence)
-
 
 def check_enrollment(console: Console, config: dict) -> None:
     """Self-enrollment: the path an app takes when the base URL is all it has been given.
@@ -582,7 +527,6 @@ def check_enrollment(console: Console, config: dict) -> None:
                      signed_headers(other, json.loads(other)["installationId"], secret))
     _expect(console, stolen, 401, "an enrolled key cannot sign another installation's report",
             "a key that signs for any installation is a fleet key, not a per-install one")
-
 
 def check_provisioning(console: Console, config: dict) -> None:
     """The runtime key path an integrator's own backend uses when it will not trust an open endpoint."""
@@ -632,7 +576,6 @@ def check_provisioning(console: Console, config: dict) -> None:
     _expect(console, revoked, 200, "the key can be revoked",
             "revocation is the only remedy for a leaked per-installation key")
 
-
 def cleanup(console: Console, config: dict) -> None:
     """Erase everything this tool wrote, so the console shows devices and not probes."""
     reply = request("%s/v1/users/%s" % (config["base_url"], PROBE_USER), "DELETE")
@@ -646,13 +589,6 @@ def cleanup(console: Console, config: dict) -> None:
         console.warn("could not erase the probe user (%d) — it may show in the console as a device"
                      % reply.status,
                      "curl -X DELETE %s/v1/users/%s" % (config["base_url"], PROBE_USER))
-    # Installations provisioned above are left attached to no user and carry no behavioral rows once
-    # their results are gone; `python -m app.cli purge` sweeps them with the retention window.
-
-
-# ------------------------------------------------------------------------------------------------
-# Watch — the mode to run while tapping the phone
-# ------------------------------------------------------------------------------------------------
 
 def watch(console: Console, config: dict, interval: float, quiet_after: float) -> int:
     """Poll the read endpoints and print each new report as it arrives.
@@ -677,7 +613,6 @@ def watch(console: Console, config: dict, interval: float, quiet_after: float) -
     print("  Expect UNKNOWN for roughly the first ten gestures — that is minimumGestures, "
           "not a failure.\n")
 
-    # Prime the seen-set so pre-existing rows are not replayed as if they just arrived.
     for installation in list(installations):
         for row in _results_for(base, installation):
             seen_results.add(row["id"])
@@ -690,9 +625,6 @@ def watch(console: Console, config: dict, interval: float, quiet_after: float) -
     last_activity = time.time()
     warned_quiet = False
 
-    # SIGTERM lands the same way Ctrl-C does, so a watcher left running under `nohup`, in a CI step or
-    # in a background shell (where SIGINT is ignored outright) still prints its tally instead of
-    # vanishing and leaving the operator unsure whether it ever saw anything.
     def _terminate(signum, frame):
         raise KeyboardInterrupt
 
@@ -727,8 +659,7 @@ def watch(console: Console, config: dict, interval: float, quiet_after: float) -
 
             landed = new_total - total
             if landed > len(fresh):
-                # Counted but not printed: a report on an installation that appeared after this
-                # round's discovery. It prints on the next poll rather than being lost.
+
                 print("  %s +%d report(s) counted, detail on the next poll"
                       % (_stamp(), landed - len(fresh)))
             if landed:
@@ -743,7 +674,6 @@ def watch(console: Console, config: dict, interval: float, quiet_after: float) -
         print("\n  stopped — %d new report(s) seen" % printed)
         return 0 if printed else 1
 
-
 def _discover_installations(base: str) -> list:
     """Every installation the backend knows, with or without a user attached.
 
@@ -755,13 +685,11 @@ def _discover_installations(base: str) -> list:
         return []
     return [item["id"] for item in (reply.json() or {}).get("items", [])]
 
-
 def _results_for(base: str, installation: str) -> list:
     reply = request("%s/v1/installations/%s?resultLimit=25" % (base, installation))
     if reply.status != 200:
         return []
     return (reply.json() or {}).get("recentResults", [])
-
 
 def _format_result(console: Console, row: dict) -> str:
     verdict = row.get("classification", "?")
@@ -785,7 +713,7 @@ def _format_result(console: Console, row: dict) -> str:
             if not isinstance(reading, dict):
                 continue
             value = reading.get("value")
-            # "n/a" and 0.00 are different claims: an unavailable signal is not zero risk (§31).
+
             rendered.append("%s=%s" % (name[:4], "n/a" if value is None else "%.2f" % value))
         if rendered:
             parts.append("[" + " ".join(rendered) + "]")
@@ -793,7 +721,6 @@ def _format_result(console: Console, row: dict) -> str:
     if skew is not None and abs(skew) > 60:
         parts.append("skew %+ds" % int(skew))
     return "  ".join(parts)
-
 
 def _stamp(iso: str = None) -> str:
     if iso:
@@ -804,7 +731,6 @@ def _stamp(iso: str = None) -> str:
         except ValueError:
             pass
     return datetime.now().strftime("%H:%M:%S")
-
 
 def _quiet_hint(console: Console, config: dict, seconds: float) -> None:
     print("\n  %s nothing has arrived in %ds. In order of likelihood:"
@@ -817,11 +743,6 @@ def _quiet_hint(console: Console, config: dict, seconds: float) -> None:
     print("       4. the report interval throttles to one row every few seconds; keep touching")
     print("       5. look at the Xcode console: with debugLogging on, a refused report prints "
           "its status and the server's message\n")
-
-
-# ------------------------------------------------------------------------------------------------
-# Entry point
-# ------------------------------------------------------------------------------------------------
 
 def serve_lan(console: Console) -> None:
     """Re-publish the API on 0.0.0.0 with the device overlay.
@@ -839,7 +760,6 @@ def serve_lan(console: Console) -> None:
         return
     console.ok("published", "run `docker compose down` when you are finished testing")
     time.sleep(2)
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -869,8 +789,6 @@ def main() -> int:
                         help="leave the probe rows in place (they will show in /ui as a device)")
     args = parser.parse_args()
 
-    # Line-buffered, always. `--watch` is a monitor, and a monitor whose output only appears when a
-    # 8 KiB block fills is worse than no monitor at all the moment it is piped into a file or a tee.
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except AttributeError:
@@ -884,8 +802,7 @@ def main() -> int:
     config = {
         "base_url": base_url.rstrip("/"),
         "ingest_key": args.ingest_key or app.get("ingest_key") or DEFAULT_INGEST_KEY,
-        # An explicit --ingest-key is an instruction to sign with that key, so it turns enrollment off
-        # for the round trip rather than being silently overridden by a minted one.
+
         "self_enroll": app.get("self_enrolls", False) and not args.ingest_key,
         "provisioning_key": args.provisioning_key,
         "installations": args.installation,
@@ -921,7 +838,6 @@ def main() -> int:
                                       if console.warnings else ""))
     print("  Now run: python3 tools/verify_ios_integration.py --watch   and touch the app.")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

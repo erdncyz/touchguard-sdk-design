@@ -54,8 +54,7 @@ final class UIKitDeviceInfoProvider: DeviceInfoProviding, @unchecked Sendable {
         return DeviceInfo(
             platform: "ios",
             manufacturer: "Apple",
-            // `utsname.machine` — the model *identifier* ("iPhone14,3"), which is shared by every
-            // unit of that model. Not a serial number, and there is no API here that returns one.
+
             model: machineIdentifier(),
             osVersion: readSystemVersion(),
             appVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -87,8 +86,7 @@ final class UIKitDeviceInfoProvider: DeviceInfoProviding, @unchecked Sendable {
 
     private func machineIdentifier() -> String? {
         #if targetEnvironment(simulator)
-        // On a simulator `utsname.machine` is the *host* Mac's architecture ("arm64"), which says
-        // nothing about the simulated device. The env var is the simulated model.
+
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
             return simulated
         }

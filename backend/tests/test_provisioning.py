@@ -27,20 +27,13 @@ from .conftest import (
     payload,
 )
 
-# ------------------------------------------------------------------------------------------------
-# Authorization
-# ------------------------------------------------------------------------------------------------
-
-
 def test_missing_credential_is_401(api: Api) -> None:
     response = api.issue_key(uuid.uuid4(), key=False)
     assert response.status_code == 401
     assert "missing provisioning key" in response.json()["error"]
 
-
 def test_wrong_credential_is_401(api: Api) -> None:
     assert api.issue_key(uuid.uuid4(), key="not-the-key").status_code == 401
-
 
 def test_closed_when_unconfigured(app_factory) -> None:
     """Fails shut. An upgrade must not hand a deployment a key-minting endpoint it never asked for."""
@@ -51,17 +44,14 @@ def test_closed_when_unconfigured(app_factory) -> None:
     assert response.status_code == 503
     assert "no provisioning credential configured" in response.json()["error"]
 
-
 def test_ingest_key_cannot_provision(api: Api) -> None:
     assert api.issue_key(uuid.uuid4(), key=SHARED_KEY).status_code == 401
-
 
 @pytest.mark.parametrize(
     "overrides",
     [
         {"provisioning_api_keys": SHARED_KEY},
-        # Also caught when the collision is one of several comma-separated values, not just the whole
-        # string — a list is where this mistake actually hides.
+
         {"provisioning_api_keys": f"fresh-value,{SHARED_KEY}"},
     ],
 )
@@ -69,7 +59,6 @@ def test_settings_refuse_a_reused_credential(overrides: dict) -> None:
     """Boot-time, not request-time: a config that grants two privileges with one string never starts."""
     with pytest.raises(ValueError, match="must not reuse"):
         make_settings(**overrides)
-
 
 def test_settings_accept_distinct_credentials() -> None:
     settings = Settings(
@@ -79,12 +68,6 @@ def test_settings_accept_distinct_credentials() -> None:
     )
     assert settings.provisioning_keys == {"c", "d"}
 
-
-# ------------------------------------------------------------------------------------------------
-# Lifecycle
-# ------------------------------------------------------------------------------------------------
-
-
 def test_issue_returns_a_usable_key(api: Api) -> None:
     installation = uuid.uuid4()
 
@@ -93,13 +76,10 @@ def test_issue_returns_a_usable_key(api: Api) -> None:
     body = response.json()
     assert body["installationId"] == str(installation)
     assert body["rotated"] is False
-    assert len(body["secret"]) == 64  # token_hex(32)
+    assert len(body["secret"]) == 64
 
-    # The real assertion: it signs a report. Not the shared key — this installation now has its own,
-    # and `resolve_secret` prefers the row over the shared fallback.
     accepted = api.post(payload(installation_id=installation), secret=body["secret"])
     assert accepted.status_code == 202
-
 
 def test_issue_needs_no_pre_existing_installation_row(api: Api, db_session) -> None:
     """The installations row is created by the first report, which cannot be signed until this ran."""
@@ -109,7 +89,6 @@ def test_issue_needs_no_pre_existing_installation_row(api: Api, db_session) -> N
     assert db_session.get(Installation, installation) is None
     assert api.issue_key(installation).status_code == 201
 
-
 def test_every_issue_mints_a_different_secret(api: Api) -> None:
     installation = uuid.uuid4()
     first = api.issue_key(installation).json()
@@ -118,18 +97,14 @@ def test_every_issue_mints_a_different_secret(api: Api) -> None:
     assert second["rotated"] is True
     assert second["secret"] != first["secret"]
 
-
 def test_rotation_invalidates_the_previous_secret(api: Api) -> None:
     installation = uuid.uuid4()
     old = api.issue_key(installation).json()["secret"]
     api.issue_key(installation)
 
-    # No grace period, by design: the installation is told its new key by the same backend that
-    # rotated it, so two live keys would only widen the window a leaked one is useful in.
     rejected = api.post(payload(installation_id=installation), secret=old)
     assert rejected.status_code == 401
     assert rejected.json()["error"] == "invalid signature"
-
 
 def test_revoke_stops_ingest(app_factory) -> None:
     """With no shared key configured there is no fallback, so a revoked installation is rejected."""
@@ -145,16 +120,14 @@ def test_revoke_stops_ingest(app_factory) -> None:
 
     assert api.post(payload(installation_id=installation), secret=secret).status_code == 401
 
-
 def test_revoke_is_idempotent_and_keeps_the_first_timestamp(api: Api) -> None:
     installation = uuid.uuid4()
     api.issue_key(installation)
 
     first = api.revoke_key(installation).json()["revokedAt"]
     second = api.revoke_key(installation).json()["revokedAt"]
-    # When the key stopped working is a fact about the past; a repeated request must not move it.
-    assert first == second
 
+    assert first == second
 
 def test_reissue_after_revoke_works(api: Api) -> None:
     """A legitimate re-provision must not be permanently blocked by an earlier revocation."""
@@ -165,35 +138,24 @@ def test_reissue_after_revoke_works(api: Api) -> None:
     fresh = api.issue_key(installation).json()["secret"]
     assert api.post(payload(installation_id=installation), secret=fresh).status_code == 202
 
-
 def test_revoke_unknown_installation_is_404(api: Api) -> None:
     assert api.revoke_key(uuid.uuid4()).status_code == 404
-
 
 def test_malformed_installation_id_is_400(api: Api) -> None:
     response = api.issue_key("not-a-uuid")
     assert response.status_code == 400
     assert response.json()["error"] == "request validation failed"
 
-
-# ------------------------------------------------------------------------------------------------
-# Abuse
-# ------------------------------------------------------------------------------------------------
-
-
 def test_rate_limited_per_ip(app_factory) -> None:
     """A leaked provisioning credential is a bounded problem, not an unbounded one."""
     client = app_factory(make_settings(rate_limit_per_ip_per_minute=1, rate_limit_burst=1))
     api = Api(client=client)
 
-    # Capacity is per_minute + burst, so two pass and the third is refused. A fresh id each time:
-    # the limit being enforced here is the caller's address, not the installation being provisioned.
     assert api.issue_key(uuid.uuid4()).status_code == 201
     assert api.issue_key(uuid.uuid4()).status_code == 201
     limited = api.issue_key(uuid.uuid4())
     assert limited.status_code == 429
     assert "Retry-After" in limited.headers
-
 
 def test_no_endpoint_returns_an_existing_secret(client: TestClient) -> None:
     """There is deliberately no read-back. Recovery is rotation, so a key cannot be fetched twice.
@@ -202,8 +164,7 @@ def test_no_endpoint_returns_an_existing_secret(client: TestClient) -> None:
     exposes `installation_keys` fails this test by existing.
     """
     table = endpoints(client.app)
-    # Non-empty first: the point of asserting over the route table is lost if the table is empty,
-    # which is exactly what a `app.routes` walk quietly returns for an included router.
+
     assert "/v1/results" in table
     key_getters = {
         path
@@ -211,7 +172,6 @@ def test_no_endpoint_returns_an_existing_secret(client: TestClient) -> None:
         if "GET" in methods and ("/key" in path or "/enroll" in path)
     }
     assert key_getters == set()
-
 
 def test_secret_is_not_in_the_installation_read_model(api: Api) -> None:
     installation = uuid.uuid4()

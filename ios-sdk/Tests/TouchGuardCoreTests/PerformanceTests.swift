@@ -26,13 +26,9 @@ final class PerformanceTests: XCTestCase {
 
     private let screen = ScreenGeometry(width: 1170, height: 2532)
 
-    // MARK: - the touch path
-
     func testPerSampleCostOnTheTouchPathStaysInMicroseconds() {
         let samples = swipeSamples(count: 40_000)
 
-        // Warm up: first touch of this code pays for lazy globals and page faults, not for the
-        // arithmetic being measured.
         _ = feed(samples)
         _ = feed(samples)
 
@@ -46,8 +42,6 @@ final class PerformanceTests: XCTestCase {
             samples.count, Double(elapsed) / 1_000_000, perSampleNanos / 1000, gestures
         ))
 
-        // 8.3 ms is one sample interval at 120 Hz. Using 1 % of it is the target; 10 % is the
-        // failure line, which still leaves the host 90 % of the budget it actually needs.
         XCTAssertLessThan(
             perSampleNanos, 830.0,
             "per-sample cost \(perSampleNanos / 1000) µs exceeds 10 % of a 120 Hz sample interval"
@@ -55,13 +49,7 @@ final class PerformanceTests: XCTestCase {
     }
 
     func testTheTouchPathDoesNotAllocateOncePerSample() {
-        // Darwin exposes no per-thread cumulative allocation counter, so unlike the Kotlin suite
-        // (`ThreadMXBean.getThreadAllocatedBytes`) this cannot measure churn in bytes. What it can
-        // measure is live heap *blocks*, and that is enough to catch the regression that matters:
-        // if anything in the touch path allocates per sample — a temporary array, a boxed value, a
-        // string for a log line — the growable coordinate arrays are no longer the only thing
-        // growing, and blocks-in-use climbs roughly in step with the sample count. Amortized array
-        // doubling is logarithmic, so the correct answer here is "far below one block per sample".
+
         let samples = swipeSamples(count: 20_000)
         _ = feed(samples)
         _ = feed(samples)
@@ -70,8 +58,6 @@ final class PerformanceTests: XCTestCase {
         let gestures = feed(samples)
         let after = liveHeapBlocks()
 
-        // `feed` drops each finished gesture, so any net growth is the allocator's own bookkeeping
-        // plus whatever the path leaked into the live set.
         let netBlocks = Double(after) - Double(before)
         let perThousand = netBlocks / (Double(samples.count) / 1000)
         print(String(
@@ -86,8 +72,6 @@ final class PerformanceTests: XCTestCase {
                 + "samples, which is per-sample allocation"
         )
     }
-
-    // MARK: - the analysis
 
     func testAFullAnalysisOverASaturatedHistoryFitsTheBackgroundBudget() {
         let config = DetectionConfig()
@@ -113,16 +97,11 @@ final class PerformanceTests: XCTestCase {
             history.count, p50, p95, worst
         ))
 
-        // The throttle is 250 ms. Anything under 50 ms means the analysis can never be the reason
-        // a verdict is stale, even on hardware several times slower than this machine.
         XCTAssertLessThan(p95, 50.0, "p95 analysis time \(p95) ms exceeds the 50 ms budget")
     }
 
     func testEvaluateActionOnTheCallingThreadIsFastEnoughForAButtonHandler() {
-        // `evaluateAction` answers synchronously so the verdict describes the tap being decided
-        // rather than one from a quarter-second ago. That only holds if a single evaluation is
-        // imperceptible: 16 ms is one frame at 60 Hz, and being well under it means the
-        // confirm-button handler does not drop one.
+
         let config = DetectionConfig()
         let history = saturatedHistory(count: config.maxGestureHistory)
         for _ in 0..<20 { _ = evaluate(history, config) }
@@ -136,8 +115,7 @@ final class PerformanceTests: XCTestCase {
     }
 
     func testMemoryHeldByTheHistoryBufferIsBoundedByConfiguration() {
-        // The bound is the privacy guarantee as much as the memory one (§79): raw touch data lives
-        // in this buffer and nowhere else, so its size is the total exposure.
+
         let config = DetectionConfig()
         let gestures = saturatedHistory(count: config.maxGestureHistory * 3)
         let windowed = gestures.suffix(config.maxGestureHistory)
@@ -145,12 +123,8 @@ final class PerformanceTests: XCTestCase {
         let bytes = windowed.reduce(0) { $0 + $1.approximateBytes }
         print("history: \(windowed.count) gestures ≈ \(bytes / 1024) KiB (cap \(config.maxGestureHistory))")
 
-        // A few hundred KiB at the very most. If this ever reaches megabytes, the buffer has
-        // stopped being a bounded window over recent behavior.
         XCTAssertLessThan(bytes, 1_000_000, "history holds \(bytes) bytes, which is not a bounded window")
     }
-
-    // MARK: - fixtures
 
     private func evaluate(_ history: [Gesture], _ config: DetectionConfig) -> AnalysisResult {
         DetectionEngine.evaluate(

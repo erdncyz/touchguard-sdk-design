@@ -23,10 +23,6 @@ from typing import Dict, List, Optional, Sequence, Tuple
 SPEC_VERSION = 1
 MODEL_VERSION = "1.0.0"
 
-# --------------------------------------------------------------------------------------
-# section 9 — configuration defaults
-# --------------------------------------------------------------------------------------
-
 DEFAULT_CONFIG: Dict[str, object] = {
     "minimumGestures": 10,
     "humanThreshold": 0.30,
@@ -35,8 +31,7 @@ DEFAULT_CONFIG: Dict[str, object] = {
     "maxGestureHistory": 100,
     "corroborationSignalMin": 0.70,
     "corroborationRequiredSignals": 2,
-    # decisive replay override -- thresholds sit ~6x above the hardest human adversary
-    # measured (repeated same-direction feed scrolling reaches dupGestureFraction 0.10)
+
     "decisiveRepetitionMin": 0.95,
     "decisiveDupGestureMin": 0.60,
     "decisiveMinPairs": 12,
@@ -58,14 +53,9 @@ SIGNAL_ORDER = ("timing", "repetition", "trajectory", "coordinate", "environment
 
 AVAILABLE, UNAVAILABLE, UNKNOWN = "AVAILABLE", "UNAVAILABLE", "UNKNOWN"
 
-# --------------------------------------------------------------------------------------
-# section 3 — deterministic primitives
-# --------------------------------------------------------------------------------------
-
-
 def clamp01(x: float) -> float:
     """section 3: clamp01(NaN) is explicitly 0, not NaN."""
-    if x != x:  # NaN
+    if x != x:
         return 0.0
     if x < 0.0:
         return 0.0
@@ -73,13 +63,11 @@ def clamp01(x: float) -> float:
         return 1.0
     return x
 
-
 def mean(v: Sequence[float]) -> float:
     total = 0.0
-    for value in v:  # ascending index order, per spec
+    for value in v:
         total += value
     return total / len(v)
-
 
 def sd(v: Sequence[float]) -> Optional[float]:
     """Sample standard deviation, n-1 denominator. None when n < 2."""
@@ -93,7 +81,6 @@ def sd(v: Sequence[float]) -> Optional[float]:
         acc += d * d
     return math.sqrt(acc / (n - 1))
 
-
 def cv(v: Sequence[float]) -> Optional[float]:
     s = sd(v)
     if s is None:
@@ -103,23 +90,20 @@ def cv(v: Sequence[float]) -> Optional[float]:
         return None
     return s / abs(m)
 
-
 def log2(x: float) -> float:
     """section 3: ln(x)/ln(2), never a platform log2 intrinsic."""
     return math.log(x) / math.log(2.0)
-
 
 def normalized_entropy(counts: Sequence[int], n: int, bins: int) -> float:
     denom_arg = min(n, bins)
     if denom_arg <= 1:
         return 0.0
     h = 0.0
-    for c in counts:  # ascending bin index
+    for c in counts:
         if c > 0:
             p = c / n
             h += -p * log2(p)
     return h / log2(denom_arg)
-
 
 def median(v: Sequence[float]) -> float:
     s = sorted(v)
@@ -128,13 +112,11 @@ def median(v: Sequence[float]) -> float:
         return s[n // 2]
     return (s[n // 2 - 1] + s[n // 2]) / 2.0
 
-
 def wrap_angle(a: float) -> float:
     """Wrap to (-pi, pi] using round-half-away-from-zero."""
     k = a / (2.0 * math.pi)
     r = math.floor(abs(k) + 0.5) * (1.0 if k >= 0 else -1.0)
     return a - 2.0 * math.pi * r
-
 
 def weighted_mean(pairs: Sequence[Tuple[float, float]]) -> Optional[float]:
     """pairs of (weight, value) over AVAILABLE terms only; weights renormalized."""
@@ -147,14 +129,8 @@ def weighted_mean(pairs: Sequence[Tuple[float, float]]) -> Optional[float]:
         return None
     return acc / wsum
 
-
 def rel_diff(p: float, q: float) -> float:
     return abs(p - q) / max(1e-9, 0.5 * (p + q))
-
-
-# --------------------------------------------------------------------------------------
-# section 2 — input model
-# --------------------------------------------------------------------------------------
 
 DOWN, MOVE, UP, CANCEL = "DOWN", "MOVE", "UP", "CANCEL"
 
@@ -162,7 +138,6 @@ TAP, DOUBLE_TAP, LONG_PRESS, SWIPE, DRAG, SCROLL, MULTI_TOUCH, GESTURE_UNKNOWN =
     "TAP", "DOUBLE_TAP", "LONG_PRESS", "SWIPE", "DRAG", "SCROLL", "MULTI_TOUCH", "UNKNOWN"
 )
 PATH_TYPES = (SWIPE, DRAG, SCROLL)
-
 
 @dataclass
 class Sample:
@@ -178,11 +153,10 @@ class Sample:
     toolType: str = "FINGER"
     scroll: bool = False
 
-
 @dataclass
 class Gesture:
     type: str
-    path: List[Tuple[float, float]]          # u-space points of the primary pointer
+    path: List[Tuple[float, float]]
     times: List[float]
     pressures: List[Optional[float]]
     majors: List[Optional[float]]
@@ -208,17 +182,10 @@ class Gesture:
             return 0.0
         return _dist(self.path[0], self.path[-1])
 
-
 def _dist(a: Tuple[float, float], b: Tuple[float, float]) -> float:
     dx = b[0] - a[0]
     dy = b[1] - a[1]
     return math.sqrt(dx * dx + dy * dy)
-
-
-# --------------------------------------------------------------------------------------
-# section 2.2 — gesture segmentation
-# --------------------------------------------------------------------------------------
-
 
 def build_gestures(samples: Sequence[Sample], width: int, height: int) -> Tuple[List[Gesture], bool]:
     """Returns (gestures, spatial_ok). spatial_ok is False when the screen size is unusable,
@@ -254,7 +221,7 @@ def build_gestures(samples: Sequence[Sample], width: int, height: int) -> Tuple[
             continue
 
         if cur is None:
-            continue  # stray sample with no open gesture
+            continue
 
         if s.phase == MOVE:
             if s.pointerId == primary:
@@ -267,7 +234,6 @@ def build_gestures(samples: Sequence[Sample], width: int, height: int) -> Tuple[
                 cur.type = SCROLL
             continue
 
-        # UP or CANCEL
         if s.pointerId == primary:
             cur.path.append(u)
             cur.times.append(s.t)
@@ -285,15 +251,13 @@ def build_gestures(samples: Sequence[Sample], width: int, height: int) -> Tuple[
 
     return gestures, spatial_ok
 
-
 def _classify_gesture(g: Gesture, prev: Optional[Gesture], spatial_ok: bool) -> str:
     if g.max_pointers > 1:
         return MULTI_TOUCH
     if g.type == SCROLL:
         return SCROLL
     if not spatial_ok:
-        # Without a screen size we cannot measure displacement, so we cannot separate a tap
-        # from a swipe. Duration is still trustworthy.
+
         return LONG_PRESS if g.duration > 0.50 else GESTURE_UNKNOWN
 
     dist = g.straight_distance
@@ -308,13 +272,7 @@ def _classify_gesture(g: Gesture, prev: Optional[Gesture], spatial_ok: bool) -> 
         return TAP
     return SWIPE if g.duration <= 0.60 else DRAG
 
-
-# --------------------------------------------------------------------------------------
-# section 3.1 / 3.2 — resampling and shape normalization
-# --------------------------------------------------------------------------------------
-
 RESAMPLE_N = 32
-
 
 def resample32(path: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
     n = len(path)
@@ -340,7 +298,6 @@ def resample32(path: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]
                     path[i][1] + f * (path[i + 1][1] - path[i][1])))
     return out
 
-
 def shape_normalize(pts: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
     cx = mean([p[0] for p in pts])
     cy = mean([p[1] for p in pts])
@@ -353,21 +310,14 @@ def shape_normalize(pts: Sequence[Tuple[float, float]]) -> List[Tuple[float, flo
         return [(0.0, 0.0)] * len(pts)
     return [((p[0] - cx) / rms, (p[1] - cy) / rms) for p in pts]
 
-
 def mean_point_distance(a: Sequence[Tuple[float, float]], b: Sequence[Tuple[float, float]]) -> float:
     return mean([_dist(a[i], b[i]) for i in range(len(a))])
-
-
-# --------------------------------------------------------------------------------------
-# section 5.1 — timing
-# --------------------------------------------------------------------------------------
 
 INTERVAL_CV_REF = 0.35
 DURATION_CV_REF = 0.25
 INTERVAL_ENTROPY_REF = 0.60
 QUANT_GRIDS_MS = (5, 10, 16, 20, 25, 32, 50, 100)
 IDLE_GAP_MAX_S = 60.0
-
 
 def _interval_entropy_bin(v_ms: float) -> int:
     if v_ms < 10.0:
@@ -376,7 +326,6 @@ def _interval_entropy_bin(v_ms: float) -> int:
         return 15
     idx = int(math.floor(math.log(v_ms / 10.0) / math.log(1000.0) * 16.0))
     return max(0, min(15, idx))
-
 
 def signal_timing(gestures: Sequence[Gesture]) -> Tuple[Optional[float], str, Dict[str, object]]:
     detail: Dict[str, object] = {}
@@ -436,11 +385,6 @@ def signal_timing(gestures: Sequence[Gesture]) -> Tuple[Optional[float], str, Di
         return None, UNKNOWN, detail
     return value, AVAILABLE, detail
 
-
-# --------------------------------------------------------------------------------------
-# section 5.2 — repetition
-# --------------------------------------------------------------------------------------
-
 SHAPE_REF = 0.35
 POSITION_REF = 0.05
 DURATION_REL_REF = 0.30
@@ -451,7 +395,6 @@ REPETITION_MEAN_FLOOR = 0.55
 REPETITION_MEAN_SPAN = 0.35
 REPETITION_WINDOW = 20
 REPETITION_MIN_PAIRS = 6
-
 
 def signal_repetition(gestures: Sequence[Gesture], spatial_ok: bool
                       ) -> Tuple[Optional[float], str, Dict[str, object]]:
@@ -467,7 +410,7 @@ def signal_repetition(gestures: Sequence[Gesture], spatial_ok: bool
     sims: List[float] = []
     total_gestures = 0
     has_duplicate: List[bool] = []
-    for gtype in sorted(by_type):          # deterministic type order
+    for gtype in sorted(by_type):
         group = by_type[gtype]
         total_gestures += len(group)
         dup_flags = [False] * len(group)
@@ -494,11 +437,7 @@ def signal_repetition(gestures: Sequence[Gesture], spatial_ok: bool
                 s = weighted_mean(terms)
                 if s is not None:
                     sims.append(s)
-                    # Duplicate status is only claimed for PATH pairs, where shape had to
-                    # agree too. A tap pair offers just two comparable dimensions (position,
-                    # duration), so among hundreds of pairs some humans coincidentally match
-                    # on both -- calling that a "duplicate" flagged real users who pressed one
-                    # button repeatedly. Four agreeing dimensions is evidence; two is chance.
+
                     if is_path and s >= DUP_SIMILARITY:
                         dup_flags[i] = True
                         dup_flags[j] = True
@@ -508,20 +447,13 @@ def signal_repetition(gestures: Sequence[Gesture], spatial_ok: bool
         return None, UNKNOWN, detail
 
     m = mean(sims)
-    # Fraction of GESTURES that have at least one near-duplicate partner -- not fraction of
-    # pairs. A replay tool cycling a library of 5 recordings produces only ~16% duplicate
-    # *pairs* (which dilutes further as the library grows) but 100% duplicated *gestures*.
+
     dup_gesture_fraction = len([d for d in has_duplicate if d]) / total_gestures
     value = max(clamp01((m - REPETITION_MEAN_FLOOR) / REPETITION_MEAN_SPAN),
                 clamp01(dup_gesture_fraction / DUP_FRACTION_REF))
     detail.update({"pairs": len(sims), "meanSimilarity": m,
                    "dupGestureFraction": dup_gesture_fraction})
     return value, AVAILABLE, detail
-
-
-# --------------------------------------------------------------------------------------
-# section 5.3 — trajectory
-# --------------------------------------------------------------------------------------
 
 PATH_EFFICIENCY_FLOOR = 0.97
 PATH_EFFICIENCY_SPAN = 0.03
@@ -534,7 +466,6 @@ TRAJ_MIN_SAMPLES = 6
 TRAJ_MIN_GESTURES = 3
 JERK_MIN_SAMPLES = 8
 MICRO_MIN_SAMPLES = 12
-
 
 def mean_perp_deviation(path: Sequence[Tuple[float, float]]) -> Optional[float]:
     """Mean perpendicular distance from the first->last chord, over resample32(path).
@@ -552,7 +483,6 @@ def mean_perp_deviation(path: Sequence[Tuple[float, float]]) -> Optional[float]:
         total += abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / chord
     return total / len(pts)
 
-
 def signal_trajectory(gestures: Sequence[Gesture], spatial_ok: bool
                       ) -> Tuple[Optional[float], str, Dict[str, object]]:
     detail: Dict[str, object] = {}
@@ -566,7 +496,7 @@ def signal_trajectory(gestures: Sequence[Gesture], spatial_ok: bool
     med_samples = median([float(len(g.path)) for g in candidates])
     detail["medianSampleCount"] = med_samples
     if med_samples < TRAJ_MIN_SAMPLES:
-        # Sampling too sparse to distinguish a coalesced human swipe from a scripted line.
+
         return None, UNAVAILABLE, detail
 
     participating = [g for g in candidates if len(g.path) >= TRAJ_MIN_SAMPLES]
@@ -628,17 +558,11 @@ def signal_trajectory(gestures: Sequence[Gesture], spatial_ok: bool
     detail["gestures"] = len(per_gesture)
     return median(per_gesture), AVAILABLE, detail
 
-
-# --------------------------------------------------------------------------------------
-# section 5.4 — coordinate
-# --------------------------------------------------------------------------------------
-
 EXACT_REPEAT_TOL_DU = 0.0005
 EXACT_REPEAT_REF = 0.50
 SPATIAL_ENTROPY_REF = 0.70
 COORD_MIN_GESTURES = 6
 GRID_X, GRID_Y = 16, 32
-
 
 def signal_coordinate(gestures: Sequence[Gesture], spatial_ok: bool,
                       width: int, height: int) -> Tuple[Optional[float], str, Dict[str, object]]:
@@ -674,15 +598,9 @@ def signal_coordinate(gestures: Sequence[Gesture], spatial_ok: bool,
     detail.update({"exactRepeatRate": rate, "spatialEntropy": hn})
     return value, AVAILABLE, detail
 
-
-# --------------------------------------------------------------------------------------
-# section 5.5 — environment (capability-gated)
-# --------------------------------------------------------------------------------------
-
 PRESSURE_CV_REF = 0.23
 FLAT_FRACTION_REF = 0.50
 ENV_WINDOW = 20
-
 
 def signal_environment(gestures: Sequence[Gesture]) -> Tuple[Optional[float], str, Dict[str, object]]:
     detail: Dict[str, object] = {}
@@ -745,12 +663,6 @@ def signal_environment(gestures: Sequence[Gesture]) -> Tuple[Optional[float], st
         return None, UNAVAILABLE, detail
     return value, AVAILABLE, detail
 
-
-# --------------------------------------------------------------------------------------
-# sections 6, 7, 8 — fusion, confidence, classification
-# --------------------------------------------------------------------------------------
-
-
 @dataclass
 class Result:
     classification: str
@@ -763,14 +675,13 @@ class Result:
     details: Dict[str, object] = field(default_factory=dict)
     gesture_types: Dict[str, int] = field(default_factory=dict)
 
-
 def evaluate(samples: Sequence[Sample], width: int, height: int,
              config: Optional[Dict[str, object]] = None,
              accessibility_active: bool = False) -> Result:
     cfg = dict(DEFAULT_CONFIG)
     if config:
         cfg.update(config)
-    weights: Dict[str, float] = dict(cfg["signalWeights"])  # type: ignore[arg-type]
+    weights: Dict[str, float] = dict(cfg["signalWeights"])
 
     all_gestures, spatial_ok = build_gestures(samples, width, height)
     history = all_gestures[-int(cfg["maxGestureHistory"]):]
@@ -796,7 +707,7 @@ def evaluate(samples: Sequence[Sample], width: int, height: int,
     available_weight = 0.0
     acc = 0.0
     available_values: List[float] = []
-    for name in SIGNAL_ORDER:                      # fixed order, per spec
+    for name in SIGNAL_ORDER:
         value, avail = signals[name]
         if avail == AVAILABLE and value is not None:
             w = weights[name]
@@ -815,7 +726,6 @@ def evaluate(samples: Sequence[Sample], width: int, height: int,
 
     raw_score = acc / available_weight
 
-    # Corroboration gate (spec section 6.1)
     signal_min = float(cfg["corroborationSignalMin"])
     strong = len([v for v in available_values if v >= signal_min])
     automation_threshold = float(cfg["automationThreshold"])
@@ -824,11 +734,6 @@ def evaluate(samples: Sequence[Sample], width: int, height: int,
     else:
         automation_score = min(raw_score, automation_threshold - 0.001)
 
-    # Decisive evidence override (spec section 6.2). A weighted mean structurally cannot
-    # express "one dimension is conclusive": a replay tool reproduces human-looking
-    # trajectories, so timing and trajectory correctly read as innocent and average the
-    # conclusive repetition finding down to ~0.47. This override is the single narrow
-    # exception, and it is guarded far more tightly than the gate it bypasses.
     rd = details["repetition"]
     decisive = False
     if isinstance(rd, dict) and signals["repetition"][1] == AVAILABLE:
@@ -849,10 +754,7 @@ def evaluate(samples: Sequence[Sample], width: int, height: int,
     if len(available_values) < 2:
         c3 = 0.5
     else:
-        # Bounded to [0.5, 1.0]: disagreement between signals is a mild caution, not a veto.
-        # Corroboration is already enforced structurally by the gate in section 6.1, so
-        # penalising dispersion hard here would double-count it and make any session with one
-        # dissenting signal permanently unclassifiable.
+
         s = sd(available_values)
         c3 = 1.0 - 0.5 * clamp01((s or 0.0) / 0.50)
     c4 = clamp01(len(types) / 2.0)

@@ -65,8 +65,7 @@ internal class SessionManager(
     private fun isExpiredLocked(): Boolean {
         if (timeoutMillis <= 0L) return false
         val now = clock.uptimeMillis()
-        // A negative elapsed value would mean the monotonic clock went backwards, which it does
-        // not; treating it as "not expired" is the fail-safe direction either way.
+
         return now - lastActivity >= timeoutMillis
     }
 

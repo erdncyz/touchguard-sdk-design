@@ -59,10 +59,6 @@ class JsonTest {
         assertThrows(IllegalArgumentException::class.java) { Json.write(mapOf("k" to listOf(1, 2))) }
     }
 
-    // --------------------------------------------------------------------------------------------
-    // Reading one field
-    // --------------------------------------------------------------------------------------------
-
     @Test
     fun `the secret is read out of an enrollment response`() {
         val body = """{"installationId":"abc","secret":"s3cr3t","issuedAt":"2026-08-22T00:00:00Z"}"""

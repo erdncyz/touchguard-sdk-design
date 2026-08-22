@@ -31,10 +31,6 @@ import TouchGuard
 /// classifying locally either way (§53).
 public actor HTTPTelemetryTransport: TelemetryTransport {
 
-    // --------------------------------------------------------------------------------------------
-    // Configuration
-    // --------------------------------------------------------------------------------------------
-
     public struct Configuration: Sendable {
 
         /// The integrator's own server. This module names no default: an SDK with a default endpoint
@@ -82,10 +78,6 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
         }
     }
 
-    // --------------------------------------------------------------------------------------------
-    // State
-    // --------------------------------------------------------------------------------------------
-
     private let configuration: Configuration
     private let keyProvider: IngestKeyProvider
     private let sender: HTTPSender
@@ -116,10 +108,6 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
         self.logger = TransportLog(enabled: configuration.debugLogging)
     }
 
-    // --------------------------------------------------------------------------------------------
-    // TelemetryTransport
-    // --------------------------------------------------------------------------------------------
-
     public func send(_ payload: TelemetryPayload) async -> Bool {
         if let rejection = configuration.rejection {
             if !loggedRejection {
@@ -136,13 +124,11 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
         do {
             body = try TelemetryEnvelope.encode(payload)
         } catch {
-            // Not retryable and not the server's fault: the same payload shape will fail again.
+
             logger.warn("could not serialize the telemetry envelope: \(error)")
             return false
         }
 
-        // One retry, and only for 401. Any more would mean a device with a genuinely revoked key
-        // hammering the provisioning path on every analysis.
         for attempt in 0...1 {
             let key: String
             do {
@@ -156,8 +142,7 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
             do {
                 response = try await sender.send(request(body: body, payload: payload, key: key))
             } catch {
-                // Offline, DNS, TLS, timeout. Expected on a phone and not worth a warning beyond
-                // debug: the next analysis produces a fresher report to try with.
+
                 logger.debug("report not delivered: \(error.localizedDescription)")
                 return false
             }
@@ -168,25 +153,20 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
                 return true
 
             case 401 where attempt == 0:
-                // Either the key was rotated on the server or this install's key was revoked. Both
-                // are answered the same way: forget it and ask the host's backend for the current
-                // one. If that fails too, the second 401 falls through to the case below.
+
                 logger.debug("ingest rejected the key; re-fetching and retrying once")
                 await keyProvider.discardIngestKey(forInstallation: payload.installationId)
                 continue
 
             case 429:
-                // The server told us how long to wait; a client that ignores that is the reason the
-                // limit exists. Applied on top of the interval already reserved.
+
                 let retryAfter = response.retryAfterSeconds ?? configuration.minimumReportInterval
                 nextAttemptAt = attemptedAt.addingTimeInterval(retryAfter)
                 logger.debug("rate limited; not reporting again for \(Int(retryAfter))s")
                 return false
 
             default:
-                // Logged loudly, and this is the reason: a silent 401 or 400 here looks exactly like
-                // "the SDK isn't working", which sends an integrator hunting through detection code
-                // for a problem that is one header or one field name.
+
                 logger.warn(
                     "ingest refused \(response.status): "
                         + (String(data: response.body, encoding: .utf8) ?? "<no body>")
@@ -196,10 +176,6 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
         }
         return false
     }
-
-    // --------------------------------------------------------------------------------------------
-    // Internals
-    // --------------------------------------------------------------------------------------------
 
     /// Reserves this instant's send slot.
     ///

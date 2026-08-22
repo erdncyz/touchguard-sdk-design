@@ -1,26 +1,7 @@
-// TouchGuard operator console.
-//
-// Vanilla ES2020, no framework, no build step: the whole thing is one file the browser can read as
-// it is, which is also what makes it auditable — an internal tool that reads behavioral history
-// should not arrive as a bundle nobody can diff.
-//
-// Scope, on purpose: gestures, human, automation, undecided, and the device each came from. The API
-// carries far more per analysis — five signal values, confidence, clock skew, privacy mode — and all
-// of it is at /docs. None of it belongs on a page whose job is to be readable in a glance; a
-// dashboard with thirty columns is one nobody reads at all.
-//
-// One rule holds throughout: every node is built with `textContent`, never `innerHTML`. The strings
-// here are user ids and device models supplied by a client; treating them as markup would be an
-// injection hole in a page that renders behavioral history.
-//
-// There is no credential. The read endpoints this page calls are open to anyone who can reach the
-// address, so the URL is the whole entry condition — see `app/routers/ui.py` for what that means and
-// what it costs.
+
 
 'use strict';
 
-//: One page of devices. Keyset pagination exists on the endpoint; this console asks for the largest
-//: page instead of growing a "load more" button, and says so when there were more.
 const PAGE = 200;
 
 const el = (id) => document.getElementById(id);
@@ -37,10 +18,6 @@ const dom = {
   closeDetail: el('close-detail'),
 };
 
-// ------------------------------------------------------------------------------------------------
-// Transport
-// ------------------------------------------------------------------------------------------------
-
 async function api(path, params) {
   const url = new URL(path, window.location.origin);
   for (const [k, v] of Object.entries(params || {})) {
@@ -53,7 +30,7 @@ async function api(path, params) {
   let detail = '';
   try {
     detail = (await response.json()).error || '';
-  } catch (_) { /* a proxy error page, not our JSON shape */ }
+  } catch (_) {  }
 
   if (response.status === 403) {
     throw new Error('Refused: the server requires HTTPS (TG_REQUIRE_HTTPS).');
@@ -77,7 +54,7 @@ async function destroy(path, notFound) {
   let detail = '';
   try {
     detail = (await response.json()).error || '';
-  } catch (_) { /* not our JSON shape */ }
+  } catch (_) {  }
   if (response.status === 404) throw new Error(notFound);
   throw new Error(`Erase failed: ${response.status} ${response.statusText}`
     + (detail ? ' — ' + detail : ''));
@@ -452,8 +429,6 @@ function eraseSection({ heading, explain, token, label, run, receipt }) {
   button.type = 'submit';
   button.disabled = true;
 
-  // The button is dead until the typed value matches exactly. Trimmed, because a trailing space
-  // pasted from a table cell is a typo, not a different target.
   input.addEventListener('input', () => {
     button.disabled = input.value.trim() !== token;
   });
@@ -465,7 +440,7 @@ function eraseSection({ heading, explain, token, label, run, receipt }) {
     button.textContent = 'Erasing…';
     try {
       const result = await run();
-      // Straight back to the list: this view describes something that no longer exists.
+
       navigate('');
       dom.detailPanel.hidden = true;
       await reload();
@@ -539,7 +514,7 @@ async function renderRoute() {
 
   dom.detailPanel.hidden = false;
   // Retitled before the fetch, so a failed load cannot leave the previous view's heading above an
-  // empty panel — a stale title is how a dashboard tells a lie.
+
   dom.detailTitle.textContent = 'Device';
   clear(dom.detail);
   dom.detail.appendChild(node('p', 'empty', 'Loading…'));
@@ -555,10 +530,6 @@ async function renderRoute() {
   dom.detailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-// ------------------------------------------------------------------------------------------------
-// Wiring
-// ------------------------------------------------------------------------------------------------
-
 async function reload() {
   try {
     await Promise.all([loadStats(), loadDevices()]);
@@ -572,12 +543,10 @@ async function reload() {
 dom.refresh.addEventListener('click', () => reload());
 dom.closeDetail.addEventListener('click', () => {
   dom.detailPanel.hidden = true;
-  // Leaves history alone deliberately: Back still returns to whatever was open before.
+
   if (window.location.hash) navigate('');
 });
 
 window.addEventListener('hashchange', () => renderRoute());
 
-// Nothing to type and nothing to connect: opening the URL is the whole interaction, so the page
-// loads its data immediately.
 reload();

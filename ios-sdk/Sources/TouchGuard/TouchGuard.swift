@@ -422,7 +422,7 @@ public final class TouchGuard: @unchecked Sendable {
         )
 
         // A reporting failure is not a detection failure. Nothing is retried here; the host's
-        // transport owns that policy.
+
         Task.detached(priority: .utility) {
             _ = await currentTransport.send(payload)
         }

@@ -16,7 +16,6 @@ from reference_engine import CANCEL, DOWN, MOVE, UP, Sample
 
 W, H = 1440, 3120
 
-
 class Rng:
     """Numerical Recipes LCG. Fully specified, portable, reproducible."""
 
@@ -36,16 +35,9 @@ class Rng:
     def sign(self) -> float:
         return 1.0 if self.uniform() < 0.5 else -1.0
 
-
 def _round6(v: float) -> float:
     """Vectors are JSON; pin decimals so both ports parse identical doubles."""
     return round(v, 6)
-
-
-# --------------------------------------------------------------------------------------
-# human behavior
-# --------------------------------------------------------------------------------------
-
 
 def human_tap(rng: Rng, t0: float, cx: Optional[float] = None, cy: Optional[float] = None,
               with_pressure: bool = True) -> Tuple[List[Sample], float]:
@@ -53,14 +45,14 @@ def human_tap(rng: Rng, t0: float, cx: Optional[float] = None, cy: Optional[floa
     x = rng.between(120, W - 120) if cx is None else cx
     y = rng.between(300, H - 300) if cy is None else cy
     duration = rng.between(0.065, 0.175)
-    n_move = 1 + int(rng.uniform() * 3)      # 1..3 intermediate samples
+    n_move = 1 + int(rng.uniform() * 3)
 
     out: List[Sample] = []
 
     def press(u: float) -> Optional[float]:
         if not with_pressure:
             return None
-        # rises then falls across the press, plus jitter
+
         return _round6(0.28 + 0.34 * math.sin(math.pi * u) + rng.between(-0.04, 0.04))
 
     out.append(Sample(0, DOWN, _round6(t0), _round6(x), _round6(y), press(0.05),
@@ -77,7 +69,6 @@ def human_tap(rng: Rng, t0: float, cx: Optional[float] = None, cy: Optional[floa
                       major=_round6(rng.between(8.0, 12.0)) if with_pressure else None))
     return out, t0 + duration
 
-
 def human_swipe(rng: Rng, t0: float, n_samples: Optional[int] = None,
                 with_pressure: bool = True, flick: bool = False) -> Tuple[List[Sample], float]:
     """A human swipe: bowed path, ease-in-out speed profile, positional jitter."""
@@ -87,7 +78,7 @@ def human_swipe(rng: Rng, t0: float, n_samples: Optional[int] = None,
     length = rng.between(400, 1100)
     x1 = x0 + math.cos(angle) * length
     y1 = y0 + math.sin(angle) * length
-    # keep inside the screen
+
     x1 = min(max(x1, 40.0), W - 40.0)
     y1 = min(max(y1, 40.0), H - 40.0)
 
@@ -95,19 +86,19 @@ def human_swipe(rng: Rng, t0: float, n_samples: Optional[int] = None,
     n = n_samples if n_samples is not None else (14 + int(rng.uniform() * 11))
 
     chord = math.hypot(x1 - x0, y1 - y0)
-    # perpendicular unit vector
+
     px, py = -(y1 - y0) / chord, (x1 - x0) / chord
     bow = chord * rng.between(0.05, 0.11) * rng.sign()
 
     out: List[Sample] = []
     for i in range(n):
         lin = i / (n - 1)
-        # ease-in-out progress => within-swipe speed varies (human velocity CV ~0.5)
+
         prog = lin * lin * (3.0 - 2.0 * lin)
         prog = min(1.0, max(0.0, prog + rng.between(-0.02, 0.02) * (0.0 if i in (0, n - 1) else 1.0)))
         bx = x0 + (x1 - x0) * prog
         by = y0 + (y1 - y0) * prog
-        # sinusoidal bow + jitter
+
         off = bow * math.sin(math.pi * prog)
         jx = rng.between(-0.006, 0.006) * chord
         jy = rng.between(-0.006, 0.006) * chord
@@ -120,12 +111,6 @@ def human_swipe(rng: Rng, t0: float, n_samples: Optional[int] = None,
         major = _round6(rng.between(9.0, 15.0)) if with_pressure else None
         out.append(Sample(0, phase, _round6(t), _round6(x), _round6(y), pressure, major=major))
     return out, t0 + duration
-
-
-# --------------------------------------------------------------------------------------
-# automation behavior
-# --------------------------------------------------------------------------------------
-
 
 def bot_tap(t0: float, x: float, y: float, duration: float = 0.05,
             pressure: Optional[float] = 1.0, major: Optional[float] = 0.0,
@@ -141,7 +126,6 @@ def bot_tap(t0: float, x: float, y: float, duration: float = 0.05,
     out.append(Sample(0, UP, _round6(t0 + duration), x, y, pressure, major=major))
     return out, t0 + duration
 
-
 def bot_linear_swipe(t0: float, x0: float, y0: float, x1: float, y1: float,
                      duration: float = 0.30, n: int = 20,
                      pressure: Optional[float] = 1.0,
@@ -155,7 +139,6 @@ def bot_linear_swipe(t0: float, x0: float, y0: float, x1: float, y1: float,
                           _round6(x0 + (x1 - x0) * u), _round6(y0 + (y1 - y0) * u),
                           pressure, major=major))
     return out, t0 + duration
-
 
 def replay(samples: List[Sample], t_offset: float,
            jitter_px: float = 0.0, rng: Optional[Rng] = None) -> List[Sample]:
@@ -176,14 +159,7 @@ def replay(samples: List[Sample], t_offset: float,
                           s.pressure, s.size, s.major, s.minor, s.toolType, s.scroll))
     return out
 
-
-# --------------------------------------------------------------------------------------
-# scenarios
-# --------------------------------------------------------------------------------------
-
 Scenario = Tuple[str, str, str, int, int, List[Sample], Dict[str, object]]
-#          (name, category, description, width, height, samples, flags)
-
 
 def _seq(builders: List[Callable[[float], Tuple[List[Sample], float]]],
          gaps: List[float], t0: float = 1.0) -> List[Sample]:
@@ -195,13 +171,12 @@ def _seq(builders: List[Callable[[float], Tuple[List[Sample], float]]],
         t = t_end + gaps[i]
     return out
 
-
 def human_mixed(seed: int = 20260821, taps: int = 20, swipes: int = 14) -> List[Sample]:
     rng = Rng(seed)
     out: List[Sample] = []
     t = 1.0
     order = [True] * taps + [False] * swipes
-    # deterministic interleave
+
     for i in range(len(order)):
         j = (i * 7) % len(order)
         order[i], order[j] = order[j], order[i]
@@ -214,7 +189,6 @@ def human_mixed(seed: int = 20260821, taps: int = 20, swipes: int = 14) -> List[
         t += rng.between(0.18, 1.30)
     return out
 
-
 def human_taps_only(seed: int, n: int, with_pressure: bool = True) -> List[Sample]:
     rng = Rng(seed)
     out: List[Sample] = []
@@ -224,7 +198,6 @@ def human_taps_only(seed: int, n: int, with_pressure: bool = True) -> List[Sampl
         out.extend(samples)
         t += rng.between(0.20, 1.20)
     return out
-
 
 def human_swipes_only(seed: int, n: int, n_samples: Optional[int] = None,
                       with_pressure: bool = True, flick: bool = False) -> List[Sample]:
@@ -238,7 +211,6 @@ def human_swipes_only(seed: int, n: int, n_samples: Optional[int] = None,
         t += rng.between(0.12, 0.70)
     return out
 
-
 def bot_fixed_taps(n: int = 24, interval: float = 0.10) -> List[Sample]:
     out: List[Sample] = []
     t = 1.0
@@ -247,7 +219,6 @@ def bot_fixed_taps(n: int = 24, interval: float = 0.10) -> List[Sample]:
         out.extend(samples)
         t += interval
     return out
-
 
 def bot_jittered_taps(seed: int = 7, n: int = 24) -> List[Sample]:
     """A 'human-like randomized' bot: coordinates and sleeps jittered, but the sleeps are
@@ -260,9 +231,8 @@ def bot_jittered_taps(seed: int = 7, n: int = 24) -> List[Sample]:
         y = 1560.0 + rng.between(-14.0, 14.0)
         samples, t = bot_tap(t, _round6(x), _round6(y), duration=0.06)
         out.extend(samples)
-        t += 0.1 * (1 + int(rng.uniform() * 5))       # 100..500 ms, on a 100 ms grid
+        t += 0.1 * (1 + int(rng.uniform() * 5))
     return out
-
 
 def bot_linear_swipes(n: int = 14) -> List[Sample]:
     out: List[Sample] = []
@@ -273,7 +243,6 @@ def bot_linear_swipes(n: int = 14) -> List[Sample]:
         out.extend(samples)
         t += 0.40
     return out
-
 
 def bot_record_replay(seed: int = 99) -> List[Sample]:
     """Five genuinely human-recorded gestures, each replayed four times.
@@ -298,7 +267,6 @@ def bot_record_replay(seed: int = 99) -> List[Sample]:
             t = block[-1].t + rng.between(0.25, 0.55)
     return out
 
-
 def accessibility_user(seed: int = 4242, n: int = 34) -> List[Sample]:
     """TalkBack / Switch Control style: synthesized taps at exact element centres, uniform
     durations, no pressure variation. Behaviorally indistinguishable from a script."""
@@ -311,9 +279,8 @@ def accessibility_user(seed: int = 4242, n: int = 34) -> List[Sample]:
         ex, ey = elements[i % len(elements)]
         samples, t = bot_tap(t, ex, ey, duration=0.08, pressure=1.0, major=0.0)
         out.extend(samples)
-        t += rng.between(0.6, 2.4)          # navigation pauses vary; the touches do not
+        t += rng.between(0.6, 2.4)
     return out
-
 
 def same_button_taps(seed: int = 1234, n: int = 32) -> List[Sample]:
     """A real human pressing one button 32 times: same target, human variability."""
@@ -328,7 +295,6 @@ def same_button_taps(seed: int = 1234, n: int = 32) -> List[Sample]:
         t += rng.between(0.22, 0.95)
     return out
 
-
 def fast_human_tapper(seed: int = 555, n: int = 34) -> List[Sample]:
     """An impatient human tapping fast and rhythmically — the classic auto-clicker lookalike."""
     rng = Rng(seed)
@@ -342,7 +308,6 @@ def fast_human_tapper(seed: int = 555, n: int = 34) -> List[Sample]:
         t += rng.between(0.10, 0.26)
     return out
 
-
 def metronomic_human(seed: int = 808, n: int = 34) -> List[Sample]:
     """A human at a near-steady tempo (music app, drum pad): timing risk saturates alone."""
     rng = Rng(seed)
@@ -351,9 +316,8 @@ def metronomic_human(seed: int = 808, n: int = 34) -> List[Sample]:
     for _ in range(n):
         samples, t = human_tap(rng, t)
         out.extend(samples)
-        t += 0.50 + rng.between(-0.012, 0.012)     # very steady tempo
+        t += 0.50 + rng.between(-0.012, 0.012)
     return out
-
 
 def repeated_scrolling(seed: int = 2468, n: int = 22) -> List[Sample]:
     """A human scrolling a feed: same direction, similar length, over and over.
@@ -387,7 +351,6 @@ def repeated_scrolling(seed: int = 2468, n: int = 22) -> List[Sample]:
                               major=_round6(rng.between(9.0, 15.0))))
         t += duration + rng.between(0.25, 1.10)
     return out
-
 
 def cancelled_gestures(seed: int = 31337, n: int = 12) -> List[Sample]:
     """Gestures torn down by CANCEL (scroll takeover, phone call). Must be excluded."""

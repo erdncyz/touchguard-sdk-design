@@ -1,9 +1,4 @@
-/* Operator console styles. System fonts only: `style-src 'self'` and `default-src 'none'` mean no
-   external stylesheet and no font fetch, and an internal tool is not worth a webfont round trip.
 
-   Only what the page uses. The histogram, score meters, signal chips, mix bar and device cards that
-   used to live here went with the fields they drew — a stylesheet that outlives its markup is how a
-   simplified page grows back. */
 
 :root {
   --bg: #0f1115;
@@ -30,8 +25,6 @@ body {
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
 .muted { color: var(--muted); }
-
-/* --- header ------------------------------------------------------------------------------- */
 
 .bar {
   display: flex;
@@ -76,14 +69,10 @@ button.ghost:hover, button[type="submit"]:hover { filter: brightness(1.15); }
   background: #21151a;
 }
 
-/* Same box, neutral: "not connected yet" is the normal first state, and dressing it in the alarm
-   colour trains an operator to ignore the box that later carries a real failure. */
 .error.info {
   border-color: var(--accent);
   background: #121b27;
 }
-
-/* --- layout ------------------------------------------------------------------------------- */
 
 main {
   display: flex;
@@ -115,8 +104,6 @@ h3 { font-size: 13px; margin: 1.25rem 0 .5rem; color: var(--muted); font-weight:
 
 .hint { color: var(--muted); font-size: 12px; margin: .6rem 0 0; }
 
-/* --- stat tiles --------------------------------------------------------------------------- */
-
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
@@ -134,8 +121,6 @@ h3 { font-size: 13px; margin: 1.25rem 0 .5rem; color: var(--muted); font-weight:
 .tile.human .value { color: var(--human); }
 .tile.automation .value { color: var(--automation); }
 .tile.unknown .value { color: var(--unknown); }
-
-/* --- tables ------------------------------------------------------------------------------- */
 
 table { width: 100%; border-collapse: collapse; }
 
@@ -156,8 +141,6 @@ tbody tr.clickable:hover { background: #1d222c; }
 
 .empty { color: var(--muted); padding: .6rem 0; }
 
-/* --- classification pills ----------------------------------------------------------------- */
-
 .pill {
   display: inline-block;
   padding: .05rem .45rem;
@@ -170,9 +153,6 @@ tbody tr.clickable:hover { background: #1d222c; }
 .pill.AUTOMATION { background: #2a1517; color: var(--automation); }
 .pill.UNKNOWN { background: #2a2313; color: var(--unknown); }
 
-/* --- verdict headline --------------------------------------------------------------------- */
-
-/* The first thing in a detail view: the answer, then the sentence that explains the word. */
 .verdict {
   border: 1px solid var(--line);
   border-left: 3px solid var(--muted);
@@ -184,12 +164,10 @@ tbody tr.clickable:hover { background: #1d222c; }
 .verdict-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .verdict-line { font-size: 15px; }
 .verdict .hint { margin-top: .4rem; max-width: 70ch; }
-/* Coloured by the verdict it carries, so the panel is readable before a word of it is read. */
+
 .verdict:has(.pill.HUMAN) { border-left-color: var(--human); }
 .verdict:has(.pill.AUTOMATION) { border-left-color: var(--automation); }
 .verdict:has(.pill.UNKNOWN) { border-left-color: var(--unknown); }
-
-/* --- badges ------------------------------------------------------------------------------- */
 
 .badge {
   font-size: 10px;
@@ -202,11 +180,8 @@ tbody tr.clickable:hover { background: #1d222c; }
   cursor: help;
   white-space: nowrap;
 }
-/* Environment context (emulator) is *information*, never an accusation — hence the neutral blue and
-   not the alarm red an operator would read as "bot" within a second (§50). */
-.badge.context { border-color: var(--accent); color: var(--accent); }
 
-/* --- key/value block ---------------------------------------------------------------------- */
+.badge.context { border-color: var(--accent); color: var(--accent); }
 
 .kv {
   display: grid;
@@ -218,17 +193,13 @@ tbody tr.clickable:hover { background: #1d222c; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
 
-/* --- erasure ------------------------------------------------------------------------------- */
-
-/* Set apart from everything above it, because everything above it is a read. */
 .erase {
   margin-top: 1.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--automation);
 }
 .erase h3 { color: var(--automation); margin-top: 0; }
-/* Two erasures can appear together — this device, and the person signed into it. The second is the
-   wider one, so it is separated but not re-announced with a second full-weight rule. */
+
 .erase + .erase { margin-top: 1rem; border-top-style: dashed; }
 
 .erase-form { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .6rem; }
@@ -236,7 +207,7 @@ tbody tr.clickable:hover { background: #1d222c; }
 
 button.danger { background: transparent; border-color: var(--automation); color: var(--automation); }
 button.danger:hover:enabled { background: var(--automation); color: #1a0d0f; }
-/* Visibly inert until the id is typed out, rather than looking clickable and then refusing. */
+
 button.danger:disabled { opacity: .4; cursor: not-allowed; border-color: var(--line); color: var(--muted); }
 
 footer { padding: 0 1.25rem; font-size: 12px; }

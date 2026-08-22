@@ -131,8 +131,7 @@ struct KeychainStore: KeyValueStore {
         if status == errSecSuccess { return true }
 
         if status == errSecDuplicateItem {
-            // Another thread or a previous launch won the race. Overwrite rather than fail, so the
-            // caller's freshly generated id and the stored one cannot diverge.
+
             let update = [kSecValueData as String: data] as CFDictionary
             let updateStatus = SecItemUpdate(baseQuery(key) as CFDictionary, update)
             if updateStatus == errSecSuccess { return true }
@@ -167,7 +166,7 @@ final class InMemoryStore: KeyValueStore, @unchecked Sendable {
     @discardableResult
     func setString(_ value: String, forKey key: String) -> Bool {
         lock.lock(); values[key] = value; lock.unlock()
-        return false // memory-only: honest about not being durable
+        return false
     }
 
     func remove(_ key: String) {

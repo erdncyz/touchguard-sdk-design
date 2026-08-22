@@ -17,12 +17,10 @@ from .config import Settings, get_settings
 _engine: Engine | None = None
 _SessionLocal: sessionmaker[Session] | None = None
 
-
 def build_engine(settings: Settings) -> Engine:
     kwargs: dict = {"echo": settings.sql_echo, "future": True, "pool_pre_ping": True}
     if settings.database_url.startswith("sqlite"):
-        # The test suite runs against a single in-memory database shared across connections; a
-        # StaticPool keeps that one connection alive instead of discarding the schema with it.
+
         from sqlalchemy.pool import StaticPool
 
         kwargs.update(
@@ -37,15 +35,13 @@ def build_engine(settings: Settings) -> Engine:
     if engine.dialect.name == "sqlite":
 
         @event.listens_for(engine, "connect")
-        def _enforce_foreign_keys(dbapi_connection, _record):  # pragma: no cover - trivial
-            # SQLite ignores ON DELETE CASCADE unless asked. Without this the cascading-erasure
-            # test would pass on Postgres and quietly do nothing here.
+        def _enforce_foreign_keys(dbapi_connection, _record):
+
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
 
     return engine
-
 
 def init_engine(settings: Settings | None = None) -> Engine:
     global _engine, _SessionLocal
@@ -54,17 +50,14 @@ def init_engine(settings: Settings | None = None) -> Engine:
     _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
     return _engine
 
-
 def get_engine() -> Engine:
     return _engine if _engine is not None else init_engine()
-
 
 def get_sessionmaker() -> sessionmaker[Session]:
     if _SessionLocal is None:
         init_engine()
     assert _SessionLocal is not None
     return _SessionLocal
-
 
 def get_db() -> Iterator[Session]:
     """FastAPI dependency: one transaction per request, rolled back on any escaping exception."""

@@ -31,7 +31,6 @@ depends_on: str | Sequence[str] | None = None
 
 TS = sa.DateTime(timezone=True)
 
-
 def upgrade() -> None:
     op.create_table(
         "users",
@@ -75,8 +74,7 @@ def upgrade() -> None:
         sa.Column("secret", sa.String(128), nullable=False),
         sa.Column("created_at", TS, server_default=sa.func.now(), nullable=False),
         sa.Column("revoked_at", TS),
-        # Deliberately no foreign key to installations: a key is provisioned by the host's backend
-        # *before* the install has ever reported, so the row has to be insertable first.
+
     )
 
     op.create_table(
@@ -126,7 +124,7 @@ def upgrade() -> None:
         sa.Column("confidence", Score, nullable=False),
         sa.Column("gesture_count", sa.Integer(), nullable=False),
         sa.Column("total_gestures_observed", sa.Integer()),
-        # Aggregates only. Nothing below can hold a coordinate, a pressure sample or a path.
+
         sa.Column("signals", JSONType),
         sa.Column("gesture_type_counts", JSONType),
         sa.Column("context_flags", JSONType),
@@ -144,7 +142,7 @@ def upgrade() -> None:
         sa.CheckConstraint("confidence >= 0 AND confidence <= 1", name="ck_confidence_unit"),
         sa.CheckConstraint("gesture_count >= 0", name="ck_gesture_count_nonneg"),
     )
-    # DESC on received_at because every query about behavior asks for the most recent first.
+
     op.create_index(
         "ix_results_installation_recent",
         "analysis_results",
@@ -169,7 +167,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_request_nonces_seen_at", "request_nonces", ["seen_at"])
     op.create_index("ix_request_nonces_expires_at", "request_nonces", ["expires_at"])
-
 
 def downgrade() -> None:
     op.drop_table("request_nonces")

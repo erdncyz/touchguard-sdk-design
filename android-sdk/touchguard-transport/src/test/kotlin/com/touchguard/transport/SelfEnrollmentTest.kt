@@ -146,7 +146,7 @@ class SelfEnrollmentTest {
             ),
             request.headers["X-TG-Signature"],
         )
-        // The secret itself never goes to the collector: it authenticates by signing.
+
         assertFalse(String(request.body).contains("minted-secret"))
         for (value in request.headers.values) assertFalse(value.contains("minted-secret"))
     }

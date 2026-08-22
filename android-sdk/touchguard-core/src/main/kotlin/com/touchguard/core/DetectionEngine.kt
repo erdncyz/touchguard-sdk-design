@@ -48,7 +48,6 @@ public object DetectionEngine {
             environment = SignalExtractor.environment(gestures, detail("environment")),
         )
 
-        // ---- 6. fusion over AVAILABLE signals only, in the spec's fixed order --------------
         var availableWeight = 0.0
         var acc = 0.0
         val availableValues = ArrayList<Double>(5)
@@ -94,11 +93,6 @@ public object DetectionEngine {
 
         val rawScore = acc / availableWeight
 
-        // ---- 6.1 corroboration gate ---------------------------------------------------------
-        // The primary structural defence against false positives: no single signal, at any
-        // magnitude, can produce AUTOMATION. A user who taps one pixel repeatedly, or whose
-        // swipes happen to be dead straight, cannot be flagged on that alone. It references the
-        // *configured* threshold so it stays coherent when an integrator retunes.
         var strongCount = 0
         for (v in availableValues) if (v >= config.corroborationSignalMin) strongCount++
         var automationScore = if (strongCount >= config.corroborationRequiredSignals) {
@@ -107,13 +101,6 @@ public object DetectionEngine {
             min(rawScore, config.automationThreshold - 0.001)
         }
 
-        // ---- 6.2 decisive evidence override (replay) ----------------------------------------
-        // A weighted mean structurally cannot express "one dimension is conclusive". A replay
-        // tool reproduces *human* trajectories because it recorded a human, so trajectory and
-        // timing honestly read innocent and average a saturated repetition down to ~0.47. But 20
-        // gestures agreeing on shape, position, duration AND velocity is not something a hand can
-        // physically produce. This is the only override in V1, and because it bypasses the gate
-        // it is guarded far more tightly than the gate is.
         val repDetail = details["repetition"]
         val repValue = signals.repetition.value
         var decisiveReplay = false
@@ -131,28 +118,19 @@ public object DetectionEngine {
         }
         automationScore = Primitives.clamp01(automationScore)
 
-        // ---- 7. confidence, computed independently of the score ------------------------------
         val sampleSufficiency =
             Primitives.clamp01(gestureCount.toDouble() / config.confidenceFullSampleCount)
-        // Divided by the configured total rather than assumed to be 1.0, so coverage stays a
-        // fraction if an integrator retunes the weights to a different sum.
+
         val signalCoverage = Primitives.clamp01(availableWeight / config.signalWeights.sum)
         val signalAgreement = if (availableValues.size < 2) {
             0.5
         } else {
-            // Bounded to [0.5, 1.0] on purpose. Disagreement between signals is a mild caution,
-            // not a veto: corroboration is already enforced structurally by the gate above, and
-            // an unbounded dispersion penalty combined with the geometric mean made any session
-            // with one dissenting signal permanently unclassifiable — including sessions where
-            // the dissent was an honest signal correctly reporting low risk.
+
             val s = Primitives.sd(availableValues) ?: 0.0
             1.0 - 0.5 * Primitives.clamp01(s / 0.50)
         }
         val gestureDiversity = Primitives.clamp01(types.size / 2.0)
 
-        // Weighted *geometric* mean, so a single collapsed component drags the result down; an
-        // arithmetic mean would let 30 gestures of one type with one available signal masquerade
-        // as confident.
         var lnAcc = 0.0
         lnAcc += 0.40 * ln(max(sampleSufficiency, CONFIDENCE_FLOOR))
         lnAcc += 0.25 * ln(max(signalCoverage, CONFIDENCE_FLOOR))
@@ -160,10 +138,6 @@ public object DetectionEngine {
         lnAcc += 0.15 * ln(max(gestureDiversity, CONFIDENCE_FLOOR))
         var confidence = Primitives.clamp01(Primitives.expd(lnAcc))
 
-        // 7.1 Accessibility damping lands on CONFIDENCE, not on the score. Suppressing the score
-        // would silently relabel these sessions HUMAN — a claim the engine has not earned, since
-        // assistive input genuinely is synthetic. Lowering confidence yields UNKNOWN, which is
-        // the truthful statement: this input stream is not behaviorally interpretable here.
         if (accessibilityActive) {
             confidence = Primitives.clamp01(confidence * config.accessibilityConfidenceFactor)
         }
@@ -182,10 +156,6 @@ public object DetectionEngine {
         fusionDetail.put("decisiveReplay", decisiveReplay)
         details["fusion"] = fusionDetail
 
-        // ---- 8. classification, strictly in this order ---------------------------------------
-        // Note the asymmetry: AUTOMATION needs a high score AND two corroborating strong signals
-        // AND sufficient confidence AND sufficient samples. HUMAN needs a low score with
-        // confidence. The system fails toward UNKNOWN and HUMAN, never toward AUTOMATION.
         val classification: TouchClassification
         val reason: ClassificationReason
         when {

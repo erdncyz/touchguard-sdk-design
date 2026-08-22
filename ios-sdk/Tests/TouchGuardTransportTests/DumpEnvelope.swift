@@ -52,7 +52,7 @@ final class DumpEnvelopeTests: XCTestCase {
         for (mode, payload) in Self.modes {
             let destination = base.appendingPathComponent("tg-\(mode).json")
             try TelemetryEnvelope.encode(payload).write(to: destination)
-            // Re-read rather than trust the write: this file is about to be sent to a live backend.
+
             let written = try Data(contentsOf: destination)
             XCTAssertEqual(written, try TelemetryEnvelope.encode(payload))
             XCTAssertNotNil(try JSONSerialization.jsonObject(with: written) as? [String: Any])

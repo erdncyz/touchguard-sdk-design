@@ -27,7 +27,6 @@ from .models import AnalysisResult, RequestNonce, Session
 
 log = logging.getLogger("touchguard.retention")
 
-
 @dataclass(frozen=True)
 class PurgeReport:
     cutoff: datetime
@@ -35,14 +34,12 @@ class PurgeReport:
     sessions: int
     nonces: int
 
-
 def purge(db: DbSession, *, now: datetime, retention_days: int) -> PurgeReport:
     """Delete expired history. Idempotent, and safe to run concurrently with ingest."""
     cutoff = now - timedelta(days=retention_days)
 
     results = db.execute(delete(AnalysisResult).where(AnalysisResult.received_at < cutoff)).rowcount
-    # After the results are gone, a session whose window has passed and that has no surviving
-    # results is empty. Sessions still receiving reports are untouched whatever their start time.
+
     sessions = db.execute(
         delete(Session).where(
             Session.last_received_at < cutoff,

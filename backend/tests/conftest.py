@@ -40,9 +40,8 @@ from app.security import (
 )
 
 SHARED_KEY = "test-shared-ingest-key"
-#: Distinct from the ingest key, which `Settings` enforces — the privilege separation is the point.
-PROVISIONING_KEY = "test-provisioning-key"
 
+PROVISIONING_KEY = "test-provisioning-key"
 
 def make_settings(**overrides: Any) -> Settings:
     base: dict[str, Any] = {
@@ -50,24 +49,19 @@ def make_settings(**overrides: Any) -> Settings:
         "environment": "test",
         "require_https": False,
         "dev_shared_ingest_key": SHARED_KEY,
-        # Pinned, not left to the default, because `Settings` also reads the ambient environment: run
-        # inside the compose container — which sets TG_SELF_ENROLLMENT_ENABLED=true — an unpinned
-        # default would make "closed unless enabled" pass on the host and fail in CI, or worse, the
-        # other way round.
+
         "self_enrollment_enabled": False,
         "provisioning_api_keys": PROVISIONING_KEY,
-        # High enough that no ordinary test trips it; the rate-limit tests lower it explicitly.
+
         "rate_limit_per_ip_per_minute": 100_000,
         "rate_limit_per_installation_per_minute": 100_000,
     }
     base.update(overrides)
     return Settings(**base)
 
-
 @pytest.fixture
 def settings() -> Settings:
     return make_settings()
-
 
 @pytest.fixture
 def app_factory():
@@ -80,7 +74,7 @@ def app_factory():
         application = create_app(settings)
         application.dependency_overrides[get_settings] = lambda: settings
         client = TestClient(application, base_url="http://testserver")
-        client.__enter__()  # runs the lifespan, which calls init_engine with these settings
+        client.__enter__()
         Base.metadata.create_all(db_module.get_engine())
         created.append(client)
         return client
@@ -92,11 +86,9 @@ def app_factory():
     db_module._engine = None
     db_module._SessionLocal = None
 
-
 @pytest.fixture
 def client(app_factory, settings: Settings) -> TestClient:
     return app_factory(settings)
-
 
 def endpoints(app) -> dict[str, set[str]]:
     """Every reachable path mapped to its upper-case HTTP methods.
@@ -112,12 +104,6 @@ def endpoints(app) -> dict[str, set[str]]:
         for path, operations in app.openapi()["paths"].items()
     }
 
-
-# ------------------------------------------------------------------------------------------------
-# Signed requests
-# ------------------------------------------------------------------------------------------------
-
-
 @dataclass
 class Api:
     """Thin client that signs the way the SDKs do."""
@@ -125,7 +111,7 @@ class Api:
     client: TestClient
     secret: str = SHARED_KEY
     provisioning_key: str = PROVISIONING_KEY
-    #: Every nonce this instance has minted, so a test can deliberately reuse one.
+
     nonces: list[str] = field(default_factory=list)
 
     def post(
@@ -172,16 +158,11 @@ class Api:
 
         return self.client.post("/v1/results", content=body, headers=request_headers)
 
-    # The read endpoints take no credential, so these are plain pass-throughs — kept as methods so
-    # a test reads the same way whether it writes telemetry or reads it back.
-
     def get(self, path: str, **kwargs):
         return self.client.get(path, **kwargs)
 
     def delete(self, path: str, **kwargs):
         return self.client.delete(path, **kwargs)
-
-    # --- Provisioning: a different credential, so a different pair of helpers ------------------
 
     def issue_key(self, installation_id: str | uuid.UUID, *, key: str | None | bool = None):
         """`key=False` sends no credential at all; `None` sends the configured provisioning key."""
@@ -205,16 +186,9 @@ class Api:
             return {}
         return {HEADER_PROVISIONING: key if isinstance(key, str) else self.provisioning_key}
 
-
 @pytest.fixture
 def api(client: TestClient) -> Api:
     return Api(client=client)
-
-
-# ------------------------------------------------------------------------------------------------
-# Payload builders
-# ------------------------------------------------------------------------------------------------
-
 
 def payload(
     *,
@@ -264,7 +238,6 @@ def payload(
     body.update(extra)
     return body
 
-
 def balanced_payload(**kwargs: Any) -> dict:
     """A BALANCED envelope: aggregate signal values, and nothing that can rebuild a gesture."""
     body = payload(privacy_mode="BALANCED", **kwargs)
@@ -290,7 +263,6 @@ def balanced_payload(**kwargs: Any) -> dict:
     )
     return body
 
-
 def open_session():
     """A session on whichever database the most recently built app is using.
 
@@ -299,7 +271,6 @@ def open_session():
     bind it to the default (Postgres) URL and quietly test nothing.
     """
     return db_module.get_sessionmaker()()
-
 
 @pytest.fixture
 def db_session(client: TestClient) -> Iterator:

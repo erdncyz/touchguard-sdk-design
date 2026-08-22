@@ -70,7 +70,7 @@ final class SessionManager: @unchecked Sendable {
         if rotated { rotateLocked() }
         lastActivity = clock.uptimeMillis()
         lock.unlock()
-        // Fired outside the lock: the callback clears the gesture history, which takes its own lock.
+
         if rotated { onRotate() }
         return rotated
     }
@@ -88,8 +88,7 @@ final class SessionManager: @unchecked Sendable {
 
     private func isExpiredLocked() -> Bool {
         guard timeout > 0 else { return false }
-        // A negative elapsed value would mean the monotonic clock went backwards, which it does
-        // not; treating it as "not expired" is the fail-safe direction either way.
+
         return clock.uptimeMillis() - lastActivity >= timeout
     }
 
