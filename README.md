@@ -189,7 +189,7 @@ See something in the console:
 docker compose run --rm api python tools/seed_demo.py --url http://api:8000
 ```
 
-Tests: `docker compose run --rm api pytest -q` → 157 passed.
+Tests: `docker compose run --rm api pytest -q` → 165 passed.
 Note it **empties the compose database**; `docker compose restart api` re-migrates afterwards.
 
 Stop with `docker compose down` (add `-v` to drop the data volume).
@@ -246,7 +246,8 @@ green run cannot mean "a backend that accepts anything".
 - **Backend** (optional): Docker. Set `TG_ENVIRONMENT=production`, `TG_REQUIRE_HTTPS=true`, a real
   `TG_PROVISIONING_API_KEYS`, and no shared ingest key — the app refuses to boot with a shared key in
   production. Note the read endpoints and `/ui` take no credential: whoever reaches the port reads all
-  behavioral history, so bind it to a trusted network or front it with a proxy.
+  behavioral history and can erase a user or a device, so bind it to a trusted network or front it
+  with a proxy.
 
 ## Cost
 

@@ -4,6 +4,11 @@
 // it is, which is also what makes it auditable — an internal tool that reads behavioral history
 // should not arrive as a bundle nobody can diff.
 //
+// Scope, on purpose: gestures, human, automation, undecided, and the device each came from. The API
+// carries far more per analysis — five signal values, confidence, clock skew, privacy mode — and all
+// of it is at /docs. None of it belongs on a page whose job is to be readable in a glance; a
+// dashboard with thirty columns is one nobody reads at all.
+//
 // One rule holds throughout: every node is built with `textContent`, never `innerHTML`. The strings
 // here are user ids and device models supplied by a client; treating them as markup would be an
 // injection hole in a page that renders behavioral history.
@@ -14,35 +19,23 @@
 
 'use strict';
 
-// The default `automationThreshold` in the SDK: buckets at or above it are drawn in the alarm
-// colour. Presentation only — this page never decides anything.
-const AUTOMATION_THRESHOLD = 0.75;
+//: One page of devices. Keyset pagination exists on the endpoint; this console asks for the largest
+//: page instead of growing a "load more" button, and says so when there were more.
+const PAGE = 200;
 
 const el = (id) => document.getElementById(id);
 
 const dom = {
   error: el('error'),
-  since: el('since'),
   refresh: el('refresh'),
   stats: el('stats'),
-  histogram: el('histogram'),
-  classification: el('classification'),
-  limit: el('limit'),
-  users: el('users'),
-  more: el('more'),
-  identity: el('identity'),
-  instLimit: el('inst-limit'),
-  installations: el('installations'),
-  moreInstallations: el('more-installations'),
+  devices: el('devices'),
+  devicesHint: el('devices-hint'),
   detailPanel: el('detail-panel'),
   detailTitle: el('detail-title'),
   detail: el('detail'),
-  back: el('back'),
   closeDetail: el('close-detail'),
 };
-
-let nextCursor = null;
-let nextInstallationCursor = null;
 
 // ------------------------------------------------------------------------------------------------
 // Transport
@@ -69,15 +62,15 @@ async function api(path, params) {
 }
 
 /**
- * The one write this page can perform: `DELETE /v1/users/{id}`, cascading erasure.
+ * The only write primitive in this file, and the only place a non-GET method appears.
  *
- * Deliberately not a `method` option on `api()` above. Erasure is irreversible and it is the only
- * non-GET request here, so it gets its own function with its own name — a reader of this file can
- * find every write by finding this one, and nothing else in the page can become a write by passing
- * an extra argument.
+ * Deliberately not a `method` option on `api()` above: erasure is irreversible, so it lives in its
+ * own function under its own name and nothing in the page can become a write by passing an extra
+ * argument. There are two callers below — a user and a device — and both are deletes; that is the
+ * whole write surface of the console.
  */
-async function eraseUser(externalUserId) {
-  const url = new URL('/v1/users/' + encodeURIComponent(externalUserId), window.location.origin);
+async function destroy(path, notFound) {
+  const url = new URL(path, window.location.origin);
   const response = await fetch(url, { method: 'DELETE', cache: 'no-store' });
 
   if (response.ok) return response.json();
@@ -85,15 +78,24 @@ async function eraseUser(externalUserId) {
   try {
     detail = (await response.json()).error || '';
   } catch (_) { /* not our JSON shape */ }
-  if (response.status === 404) throw new Error('No such user — already erased?');
+  if (response.status === 404) throw new Error(notFound);
   throw new Error(`Erase failed: ${response.status} ${response.statusText}`
     + (detail ? ' — ' + detail : ''));
 }
 
-function sinceParam() {
-  const days = Number(dom.since.value);
-  if (!days) return '';
-  return new Date(Date.now() - days * 86400000).toISOString();
+/** Cascading erasure of a person: every result and session, on every device they signed into. */
+function eraseUser(externalUserId) {
+  return destroy('/v1/users/' + encodeURIComponent(externalUserId),
+    'No such user — already erased?');
+}
+
+/**
+ * Erasure of one install's history — the narrower of the two, and the only one that can reach a
+ * logged-out device, which has no user id to delete by.
+ */
+function eraseDevice(installationId) {
+  return destroy('/v1/installations/' + encodeURIComponent(installationId),
+    'No such device — already erased?');
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -133,10 +135,6 @@ function pill(classification) {
   return node('span', 'pill ' + classification, classification);
 }
 
-function score(value) {
-  return value === null || value === undefined ? '—' : Number(value).toFixed(3);
-}
-
 function stamp(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -150,8 +148,8 @@ const DAY = 86400000;
 /**
  * Relative time, with the absolute value in the tooltip.
  *
- * "4 min ago" answers the question an operator actually has — is this user active right now? — and a
- * raw locale timestamp does not. The absolute time stays reachable on hover because relative time
+ * "4 min ago" answers the question an operator actually has — is this device active right now? — and
+ * a raw locale timestamp does not. The absolute time stays reachable on hover because relative time
  * alone is useless the moment you have to write an incident down.
  */
 function ago(iso) {
@@ -172,44 +170,6 @@ function ago(iso) {
   const n = node('span', null, text);
   n.title = stamp(iso);
   return n;
-}
-
-/**
- * A UUID, shortened.
- *
- * Nobody reads a UUID; they recognise its first few characters and they copy the whole thing. So the
- * cell shows the prefix, the tooltip holds the full value, and the drill-down URL carries it intact.
- * Eight full-width ids per row was the single biggest reason these tables were unreadable.
- */
-function shortId(id) {
-  const text = String(id);
-  const n = node('span', 'mono', text.length > 12 ? text.slice(0, 8) + '…' : text);
-  n.title = text;
-  return n;
-}
-
-/**
- * A 0–1 score as a bar plus its number: the bar is for scanning a column, the number for quoting.
- *
- * `alarming` is opt-in per call rather than a property of the value, because 0.9 means opposite
- * things in the two columns this renders: a high automation score is the finding, a high confidence
- * is just good evidence. Colouring both red would say "suspicious" about the one number that is
- * *reassuring* when it is large.
- */
-function meter(value, alarming) {
-  if (value === null || value === undefined) return '—';
-  const wrap = node('div', 'meter' + (alarming && value >= AUTOMATION_THRESHOLD ? ' high' : ''));
-  const track = node('div', 'track');
-  const fill = node('div', 'fill');
-  fill.style.width = (Math.max(0, Math.min(1, Number(value))) * 100).toFixed(1) + '%';
-  track.appendChild(fill);
-  wrap.appendChild(track);
-  wrap.appendChild(node('span', 'num', score(value)));
-  return wrap;
-}
-
-function totalOf(counts) {
-  return counts.HUMAN + counts.AUTOMATION + counts.UNKNOWN;
 }
 
 /** A table whose rows may be clickable. `rows` are arrays of strings or nodes. */
@@ -254,30 +214,15 @@ function tile(label, value, className) {
   return t;
 }
 
-/** A stacked proportion bar: the classification mix, readable without reading any number. */
-function mix(counts) {
-  const total = totalOf(counts);
-  if (!total) return node('p', 'empty', 'No analysis has arrived for this user yet.');
-
-  const wrap = node('div', 'mix');
-  ['HUMAN', 'AUTOMATION', 'UNKNOWN'].forEach((kind) => {
-    if (!counts[kind]) return;
-    const seg = node('div', 'seg ' + kind, counts[kind]);
-    seg.style.width = ((counts[kind] / total) * 100).toFixed(1) + '%';
-    seg.title = `${counts[kind]} of ${total} ${kind}`;
-    wrap.appendChild(seg);
-  });
-  return wrap;
-}
-
 function kv(pairs) {
   const list = node('dl', 'kv');
   pairs.forEach(([label, value]) => {
+    if (value === null || value === undefined || value === '') return;
     const row = node('div');
     row.appendChild(node('dt', null, label));
     const dd = node('dd');
     if (value instanceof Node) dd.appendChild(value);
-    else dd.textContent = value === null || value === undefined ? '—' : String(value);
+    else dd.textContent = String(value);
     row.appendChild(dd);
     list.appendChild(row);
   });
@@ -285,259 +230,8 @@ function kv(pairs) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Fleet
+// Devices
 // ------------------------------------------------------------------------------------------------
-
-async function loadStats() {
-  const stats = await api('/v1/stats/summary', { since: sinceParam() });
-
-  clear(dom.stats);
-  dom.stats.appendChild(tile('Results', stats.totalResults));
-  dom.stats.appendChild(tile('Human', stats.counts.HUMAN, 'human'));
-  dom.stats.appendChild(tile('Automation', stats.counts.AUTOMATION, 'automation'));
-  dom.stats.appendChild(tile('Unknown', stats.counts.UNKNOWN, 'unknown'));
-  dom.stats.appendChild(tile('Automation rate', (stats.automationRate * 100).toFixed(1) + '%'));
-  dom.stats.appendChild(tile('Installations', stats.uniqueInstallations));
-  dom.stats.appendChild(tile('Users', stats.uniqueUsers));
-  // Context, never risk (§49/§50). Labelled as such so nobody reads these two as bot counts.
-  dom.stats.appendChild(tile('Accessibility sessions', stats.accessibilitySessions));
-  dom.stats.appendChild(tile('Emulator installs', stats.emulatorInstallations));
-
-  const peak = Math.max(1, ...stats.scoreHistogram.map((b) => b.count));
-  clear(dom.histogram);
-  stats.scoreHistogram.forEach((bucket) => {
-    const column = node('div', 'bucket' + (bucket.from >= AUTOMATION_THRESHOLD ? ' high' : ''));
-    column.appendChild(node('div', 'count', bucket.count));
-    const bar = node('div', 'bar');
-    // Proportional to the tallest bucket, floored so a non-zero count is never invisible.
-    bar.style.height = (bucket.count ? Math.max(3, (bucket.count / peak) * 100) : 0) + '%';
-    column.appendChild(bar);
-    column.appendChild(node('div', 'range', bucket.from.toFixed(1)));
-    dom.histogram.appendChild(column);
-  });
-}
-
-// ------------------------------------------------------------------------------------------------
-// Users
-// ------------------------------------------------------------------------------------------------
-
-async function loadUsers(append) {
-  const page = await api('/v1/users', {
-    classification: dom.classification.value,
-    since: sinceParam(),
-    limit: dom.limit.value,
-    cursor: append ? nextCursor : '',
-  });
-
-  nextCursor = page.nextCursor;
-  dom.more.hidden = !nextCursor;
-
-  const rows = page.items.map((u) => [
-    u.externalUserId,
-    u.installationCount,
-    u.counts.HUMAN,
-    u.counts.AUTOMATION,
-    u.counts.UNKNOWN,
-    ago(u.lastSeenAt),
-  ]);
-  const headers = ['User', 'Devices', 'Human', 'Automation', 'Undecided', 'Last activity'];
-  const rendered = table(headers, rows, (i) => navigate('user/' + page.items[i].externalUserId));
-
-  if (append) {
-    // Keyset pagination: pages cannot overlap, so appending rows is safe even while ingest runs.
-    const existing = dom.users.querySelector('tbody');
-    const incoming = rendered.querySelectorAll('tbody tr');
-    if (existing && incoming.length) incoming.forEach((tr) => existing.appendChild(tr));
-    return;
-  }
-  clear(dom.users);
-  dom.users.appendChild(rendered);
-}
-
-// ------------------------------------------------------------------------------------------------
-// Installations
-// ------------------------------------------------------------------------------------------------
-
-/**
- * Who is who, on a row that may have nobody.
- *
- * `userId: null` is not missing data — it is an install that reported while logged out, which is the
- * one thing the Users table structurally cannot show. Saying "logged out" rather than leaving the
- * cell empty is the difference between "the SDK stopped" and "the SDK is running anonymously".
- */
-function identityCell(installation) {
-  if (installation.userId) return node('span', null, installation.userId);
-  const badge = node('span', 'badge', 'logged out');
-  badge.title = 'No user id attached. The app is reporting anonymously — after clearUser(), or '
-    + 'before anyone signed in.';
-  return badge;
-}
-
-async function loadInstallations(append) {
-  const page = await api('/v1/installations', {
-    identity: dom.identity.value,
-    since: sinceParam(),
-    limit: dom.instLimit.value,
-    cursor: append ? nextInstallationCursor : '',
-  });
-
-  nextInstallationCursor = page.nextCursor;
-  dom.moreInstallations.hidden = !nextInstallationCursor;
-
-  const rows = page.items.map((i) => [
-    shortId(i.id),
-    identityCell(i),
-    deviceName(i),
-    [i.platform, i.osVersion].filter(Boolean).join(' ') || '\u2014',
-    deviceKind(i),
-    i.counts.HUMAN,
-    i.counts.AUTOMATION,
-    i.counts.UNKNOWN,
-    i.sessionCount,
-    ago(i.lastSeenAt),
-  ]);
-  const headers = [
-    'Installation', 'User', 'Device', 'OS', 'Kind', 'Human', 'Automation', 'Undecided', 'Sessions',
-    'Last activity',
-  ];
-  const rendered = table(headers, rows, (i) => navigate('installation/' + page.items[i].id));
-
-  if (append) {
-    const existing = dom.installations.querySelector('tbody');
-    const incoming = rendered.querySelectorAll('tbody tr');
-    if (existing && incoming.length) incoming.forEach((tr) => existing.appendChild(tr));
-    return;
-  }
-  clear(dom.installations);
-  dom.installations.appendChild(rendered);
-}
-
-// ------------------------------------------------------------------------------------------------
-// Detail views
-// ------------------------------------------------------------------------------------------------
-
-function sessionRows(sessions) {
-  return sessions.map((s) => [
-    shortId(s.id),
-    pill(s.latestClassification),
-    meter(s.latestAutomationScore, true),
-    meter(s.latestConfidence),
-    s.resultCount,
-    s.context || '—',
-    ago(s.lastReceivedAt),
-  ]);
-}
-
-const SESSION_HEADERS = [
-  'Session', 'Verdict', 'Automation score', 'Confidence', 'Analyses', 'Context', 'Last activity',
-];
-
-/** Said once, near the numbers it explains, because "0.91" means nothing on its own. */
-function scoreLegend() {
-  return node('p', 'hint',
-    'Automation score: how machine-like the behaviour looked, 0 (like a person) to 1 (like a '
-    + 'script). Confidence: how much evidence stood behind that number. A high score with low '
-    + 'confidence stays UNKNOWN on purpose — TouchGuard would rather say “undecided” than call a '
-    + 'real user a bot.');
-}
-
-//: What each signal actually looks at, in one line, as a tooltip. Five short names in a cell are
-//: unreadable without this — and the meanings are the part an operator has no other way to learn.
-const SIGNAL_HELP = {
-  timing: 'How evenly spaced the taps were. People are irregular; timers are not.',
-  repetition: 'How near-identical the recent gestures were to each other — the record-and-replay '
-    + 'shape.',
-  trajectory: 'How straight and how smooth the movement was. A finger curves and corrects itself.',
-  coordinate: 'How often touches landed on the exact same spot, and how spread out they were.',
-  environment: 'Context such as constant pressure or an emulator. Weight 0.0 — it never adds risk '
-    + 'on its own.',
-};
-
-/**
- * The five signals as chips.
- *
- * `n/a` is a first-class value here, not a gap: a signal the device cannot supply is renormalised
- * out of the score rather than counted against the user (§31), and showing it greyed is how an
- * operator sees that "no pressure data" is missing evidence, not suspicion.
- */
-function signalSummary(signals) {
-  if (!signals) {
-    const strict = node('span', 'muted', 'STRICT — not reported');
-    strict.title = 'The SDK is in STRICT privacy mode, which sends the verdict without the '
-      + 'per-signal breakdown.';
-    return strict;
-  }
-
-  const wrap = node('span', 'signals');
-  Object.entries(signals).forEach(([name, signal]) => {
-    const available = signal && signal.availability === 'AVAILABLE';
-    const value = available ? Number(signal.value) : null;
-    const chip = node('span',
-      'chip' + (available ? (value >= 0.7 ? ' hot' : '') : ' off'),
-      name + ' ' + (available ? value.toFixed(2) : 'n/a'));
-    chip.title = (SIGNAL_HELP[name] || name)
-      + (available ? '' : ' — not available on this device, so it was left out of the score '
-        + 'entirely rather than counted against the user.');
-    wrap.appendChild(chip);
-  });
-  return wrap;
-}
-
-function flagSummary(flags) {
-  if (!flags) return node('span', 'muted', '—');
-  const wrap = node('span');
-  const show = (label) => wrap.appendChild(node('span', 'flag', label));
-
-  // Present-and-true for the two context flags, and present-and-*false* for the two capability
-  // flags: "this device reports no pressure" is the interesting state, and it is the one an
-  // absent-means-nothing rule would hide. Neither is a risk input on its own (§31, §49, §50).
-  if (flags.isEmulator === true) show('emulator');
-  if (flags.accessibilityActive === true) show('accessibility');
-  if (flags.pressureCapable === false) show('no pressure');
-  if (flags.areaCapable === false) show('no area');
-
-  if (!wrap.firstChild) wrap.appendChild(node('span', 'muted', '—'));
-  return wrap;
-}
-
-function resultRows(results) {
-  return results.map((r) => [
-    pill(r.classification),
-    meter(r.automationScore, true),
-    meter(r.confidence),
-    r.gestureCount,
-    r.classificationReason,
-    r.action || '—',
-    r.privacyMode,
-    signalSummary(r.signals),
-    flagSummary(r.contextFlags),
-    // Server clock. `clientTimestamp` is shown as the skew beside it and never used to order.
-    ago(r.receivedAt),
-    // `-0.0s` is what `toFixed` does to a tiny negative skew, and it reads as a defect in the data.
-    r.clockSkewSeconds === null ? '—'
-      : (Math.abs(r.clockSkewSeconds) < 0.05 ? '0.0' : r.clockSkewSeconds.toFixed(1)) + 's',
-  ]);
-}
-
-const RESULT_HEADERS = [
-  'Verdict', 'Automation score', 'Confidence', 'Gestures', 'Why', 'Action', 'Privacy',
-  'Signals', 'Context', 'Received (server)', 'Clock skew',
-];
-
-function installationRows(installations) {
-  return installations.map((i) => [
-    shortId(i.id),
-    deviceName(i),
-    [i.platform, i.osVersion].filter(Boolean).join(' ') || '—',
-    i.appVersion,
-    i.sdkVersion,
-    deviceKind(i),
-    ago(i.lastSeenAt),
-  ]);
-}
-
-const INSTALLATION_HEADERS =
-  ['Installation', 'Device', 'OS', 'App', 'SDK', 'Kind', 'Last seen'];
 
 function deviceName(installation) {
   return [installation.manufacturer, installation.model].filter(Boolean).join(' ')
@@ -563,49 +257,87 @@ function deviceKind(installation) {
 }
 
 /**
- * One device, as a card rather than a table row.
+ * Who is who, on a row that may have nobody.
  *
- * A user has a handful of installations, each with nine attributes — which is the shape a table is
- * worst at: eight narrow columns of UUID and version string, nothing legible. As a card the first
- * line is the answer ("Apple iPhone15,3 · iOS 18.6") and the rest is detail underneath it.
+ * `userId: null` is not missing data — it is an install reporting while logged out, which is the
+ * normal state before anyone signs in and after `clearUser()`. Saying "logged out" rather than
+ * leaving the cell empty is the difference between "the SDK stopped" and "the SDK is anonymous".
  */
-function deviceCard(installation, onOpen) {
-  const card = node('button', 'card');
-  card.type = 'button';
-  card.addEventListener('click', onOpen);
-
-  const head = node('div', 'card-head');
-  head.appendChild(node('strong', null, deviceName(installation)));
-  head.appendChild(deviceKind(installation));
-  card.appendChild(head);
-
-  const os = [installation.platform, installation.osVersion].filter(Boolean).join(' ');
-  const screen = installation.screenWidth && installation.screenHeight
-    ? `${installation.screenWidth}×${installation.screenHeight}` : null;
-  card.appendChild(node('div', 'card-line',
-    [os, screen, installation.locale, installation.timezone].filter(Boolean).join(' · ') || '—'));
-  card.appendChild(node('div', 'card-line muted',
-    [installation.appVersion ? 'app ' + installation.appVersion : null,
-      installation.sdkVersion ? 'SDK ' + installation.sdkVersion : null]
-      .filter(Boolean).join(' · ') || '—'));
-
-  const foot = node('div', 'card-foot');
-  foot.appendChild(shortId(installation.id));
-  foot.appendChild(ago(installation.lastSeenAt));
-  card.appendChild(foot);
-  return card;
+function identityCell(installation) {
+  if (installation.userId) return node('span', null, installation.userId);
+  const badge = node('span', 'badge', 'logged out');
+  badge.title = 'No user id attached — the app is reporting anonymously.';
+  return badge;
 }
 
+const DEVICE_HEADERS =
+  ['Device', 'User', 'Status', 'Gestures', 'Human', 'Automation', 'Undecided', 'Sessions', 'Last seen'];
+
+async function loadDevices() {
+  const page = await api('/v1/installations', { limit: PAGE });
+
+  const rows = page.items.map((i) => [
+    deviceName(i),
+    identityCell(i),
+    statusOf(i.counts),
+    i.gestureCount,
+    i.counts.HUMAN,
+    i.counts.AUTOMATION,
+    i.counts.UNKNOWN,
+    i.sessionCount,
+    ago(i.lastSeenAt),
+  ]);
+
+  clear(dom.devices);
+  dom.devices.appendChild(
+    table(DEVICE_HEADERS, rows, (i) => navigate('device/' + page.items[i].id)));
+
+  // A silent cap would read as "this is all of them". It is not, so it says so.
+  dom.devicesHint.hidden = !page.nextCursor;
+  dom.devicesHint.textContent = page.nextCursor
+    ? `Showing the ${PAGE} most recently active devices. There are more — /v1/installations pages `
+      + 'through the rest.'
+    : '';
+}
+
+/** The single verdict for a set of counts: automation if any, else human if any, else undecided. */
+function statusOf(counts) {
+  if (counts.AUTOMATION > 0) return pill('AUTOMATION');
+  if (counts.HUMAN > 0) return pill('HUMAN');
+  return pill('UNKNOWN');
+}
+
+// ------------------------------------------------------------------------------------------------
+// Fleet totals
+// ------------------------------------------------------------------------------------------------
+
+async function loadStats() {
+  const stats = await api('/v1/stats/summary');
+
+  clear(dom.stats);
+  const gestures = tile('Gestures', stats.totalGestures);
+  gestures.title = 'Gestures the SDK held while analysing, added up per session. The SDK keeps at '
+    + 'most 100 at a time, so a very long session stops adding to this.';
+  dom.stats.appendChild(gestures);
+  dom.stats.appendChild(tile('Human', stats.counts.HUMAN, 'human'));
+  dom.stats.appendChild(tile('Automation', stats.counts.AUTOMATION, 'automation'));
+  dom.stats.appendChild(tile('Undecided', stats.counts.UNKNOWN, 'unknown'));
+  dom.stats.appendChild(tile('Devices', stats.uniqueInstallations));
+}
+
+// ------------------------------------------------------------------------------------------------
+// One device
+// ------------------------------------------------------------------------------------------------
+
 /**
- * The headline: what this user looks like, in a sentence.
+ * The headline: what this device looks like, in a sentence.
  *
- * The old version of this view opened with six bare numbers, which is a report an analyst can read
- * and nobody else can. The counts are still all here — but the first thing on the page now says what
- * they add up to, and says what the word means, because `UNKNOWN` is the most misread value in the
- * system: it means *undecided*, not *suspicious*, and it is the normal state early in a session.
+ * Bare counts are a report an analyst can read and nobody else can. The first thing on the page says
+ * what they add up to, and says what the word means, because `UNKNOWN` is the most misread value in
+ * the system: it means *undecided*, not *suspicious*, and it is the normal state early in a session.
  */
 function verdict(counts) {
-  const total = totalOf(counts);
+  const total = counts.HUMAN + counts.AUTOMATION + counts.UNKNOWN;
   const wrap = node('section', 'verdict');
 
   let kind = 'UNKNOWN';
@@ -613,8 +345,7 @@ function verdict(counts) {
   let explain;
   if (!total) {
     line = 'Nothing analysed yet.';
-    explain = 'The user exists because an installation reported under this id, but no analysis has '
-      + 'been accepted yet.';
+    explain = 'The device has enrolled but no analysis has been accepted from it yet.';
   } else if (counts.AUTOMATION > 0) {
     kind = 'AUTOMATION';
     line = `${counts.AUTOMATION} of ${total} ${total === 1 ? 'analysis' : 'analyses'} looked like `
@@ -642,108 +373,103 @@ function verdict(counts) {
   return wrap;
 }
 
-async function showUser(externalUserId) {
-  const data = await api('/v1/users/' + encodeURIComponent(externalUserId));
-  const u = data.user;
-  const total = totalOf(u.counts);
+const SESSION_HEADERS = ['Session started', 'Gestures', 'Status', 'Human', 'Automation', 'Undecided'];
 
-  dom.detailTitle.textContent = 'User ' + u.externalUserId;
+/**
+ * One row per session — which is one row per visit to the app.
+ *
+ * A session ends when the app is closed or left idle past the timeout, so this table is the history
+ * of separate uses rather than one endless stream. `startedAtClient` is the device's own clock and
+ * untrusted; the server's first-seen time is what the row falls back to.
+ */
+function sessionRows(sessions) {
+  return sessions.map((s) => [
+    ago(s.startedAtClient || s.firstReceivedAt),
+    s.gestureCount,
+    pill(s.latestClassification),
+    s.counts.HUMAN,
+    s.counts.AUTOMATION,
+    s.counts.UNKNOWN,
+  ]);
+}
+
+async function showDevice(installationId) {
+  const data = await api('/v1/installations/' + encodeURIComponent(installationId));
+  const i = data.installation;
+
+  dom.detailTitle.textContent = deviceName(i);
   clear(dom.detail);
+  dom.detail.appendChild(verdict(data.counts));
 
-  dom.detail.appendChild(verdict(u.counts));
+  const screen = i.screenWidth && i.screenHeight ? `${i.screenWidth}×${i.screenHeight}` : null;
+  dom.detail.appendChild(kv([
+    ['User', i.userId || 'logged out'],
+    ['System', [i.platform, i.osVersion].filter(Boolean).join(' ')],
+    ['Screen', screen],
+    ['App', i.appVersion],
+    ['SDK', i.sdkVersion],
+    ['Kind', deviceKind(i)],
+    ['First seen', ago(i.firstSeenAt)],
+    ['Last seen', ago(i.lastSeenAt)],
+  ]));
 
-  const tiles = node('div', 'stats');
-  tiles.appendChild(tile('Analyses', total));
-  tiles.appendChild(tile('Human', u.counts.HUMAN, 'human'));
-  tiles.appendChild(tile('Automation', u.counts.AUTOMATION, 'automation'));
-  tiles.appendChild(tile('Undecided', u.counts.UNKNOWN, 'unknown'));
-  tiles.appendChild(tile('Devices', u.installationCount));
-  tiles.appendChild(tile('Last activity', ago(u.lastSeenAt)));
-  tiles.appendChild(tile('First seen', ago(u.firstSeenAt)));
-  dom.detail.appendChild(tiles);
+  dom.detail.appendChild(node('h3', null, `Sessions (${data.sessions.length})`));
+  dom.detail.appendChild(table(SESSION_HEADERS, sessionRows(data.sessions)));
 
-  if (total) {
-    dom.detail.appendChild(mix(u.counts));
-    dom.detail.appendChild(node('p', 'hint',
-      'Every analysis this user produced, by verdict. Hover a band for its count.'));
-  }
-
-  dom.detail.appendChild(node('h3', null, `Devices (${data.installations.length})`));
-  if (data.installations.length) {
-    const cards = node('div', 'cards');
-    data.installations.forEach((installation) => {
-      cards.appendChild(deviceCard(installation,
-        () => navigate('installation/' + installation.id)));
-    });
-    dom.detail.appendChild(cards);
-    dom.detail.appendChild(node('p', 'hint',
-      'One card per app install. A device that is reinstalled becomes a new card: the id is a random '
-      + 'UUID stored by the app, not a hardware identifier, so it cannot follow anyone across an '
-      + 'uninstall. Click one to see its sessions.'));
-  } else {
-    dom.detail.appendChild(node('p', 'empty', 'No device is attached to this user any more.'));
-  }
-
-  dom.detail.appendChild(node('h3', null, `Recent sessions (${data.recentSessions.length})`));
-  dom.detail.appendChild(table(SESSION_HEADERS, sessionRows(data.recentSessions),
-    (i) => navigate('session/' + data.recentSessions[i].id)));
-  if (data.recentSessions.length) dom.detail.appendChild(scoreLegend());
-
-  dom.detail.appendChild(eraseSection(u.externalUserId));
+  dom.detail.appendChild(eraseDeviceSection(i));
+  if (i.userId) dom.detail.appendChild(eraseUserSection(i.userId));
 }
 
 /**
- * Erasure, gated behind typing the id.
+ * An erasure form, gated behind typing the id out.
  *
- * There is no confirm button that a mis-click can reach: the operator has to reproduce the exact
- * `externalUserId`, which is the same gate the CLI gets by being a command you have to write out.
- * `window.confirm` was the alternative and it is worse — a dialog you dismiss by reflex is not
- * consent, and this request cannot be undone.
+ * There is no confirm button a mis-click can reach: the operator has to reproduce `token` exactly,
+ * which is the same friction the CLI gets from being a command you have to write out. `window.confirm`
+ * was the alternative and it is worse — a dialog dismissed by reflex is not consent, and neither of
+ * these requests can be undone.
  *
- * Only in the *user detail* view, never on a list row. A delete control in a table is a delete
- * control next to a row you were trying to open.
+ * Only on a device's own page, never on a list row. A delete control in a table is a delete control
+ * next to the row you were trying to open.
+ *
+ * @param token   the value that must be typed, and the argument the erasure is performed with
+ * @param run     () => Promise<receipt>
+ * @param receipt (receipt) => string, the line printed back to the operator
  */
-function eraseSection(externalUserId) {
+function eraseSection({ heading, explain, token, label, run, receipt }) {
   const wrap = node('section', 'erase');
-  wrap.appendChild(node('h3', null, 'Erase this user'));
-  wrap.appendChild(node('p', 'hint',
-    'Deletes every result and session attributed to ' + externalUserId + '. Installations are '
-    + 'detached, not deleted: an installation id belongs to an app install, not to a person, and a '
-    + 'later anonymous session from it is not this user’s data. This cannot be undone.'));
+  wrap.appendChild(node('h3', null, heading));
+  wrap.appendChild(node('p', 'hint', explain));
 
   const form = node('form', 'erase-form');
   const input = node('input');
   input.type = 'text';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  input.placeholder = 'type ' + externalUserId + ' to confirm';
-  input.setAttribute('aria-label', 'Type the user id to confirm erasure');
+  input.placeholder = 'type ' + token + ' to confirm';
+  input.setAttribute('aria-label', label);
 
   const button = node('button', 'danger', 'Erase');
   button.type = 'submit';
   button.disabled = true;
 
   // The button is dead until the typed value matches exactly. Trimmed, because a trailing space
-  // pasted from a table cell is a typo, not a different user.
+  // pasted from a table cell is a typo, not a different target.
   input.addEventListener('input', () => {
-    button.disabled = input.value.trim() !== externalUserId;
+    button.disabled = input.value.trim() !== token;
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (input.value.trim() !== externalUserId) return;
+    if (input.value.trim() !== token) return;
     button.disabled = true;
     button.textContent = 'Erasing…';
     try {
-      const receipt = await eraseUser(externalUserId);
-      // Straight back to the list: the view we are standing in describes a user that no longer
-      // exists, and re-fetching it would only produce a 404.
+      const result = await run();
+      // Straight back to the list: this view describes something that no longer exists.
       navigate('');
       dom.detailPanel.hidden = true;
       await reload();
-      showHint(`Erased ${receipt.externalUserId}: ${receipt.deletedResults} results, `
-        + `${receipt.deletedSessions} sessions, ${receipt.detachedInstallations} installations `
-        + 'detached.');
+      showHint(receipt(result));
     } catch (error) {
       button.textContent = 'Erase';
       button.disabled = false;
@@ -757,68 +483,44 @@ function eraseSection(externalUserId) {
   return wrap;
 }
 
-async function showInstallation(installationId) {
-  const data = await api('/v1/installations/' + encodeURIComponent(installationId));
-  const i = data.installation;
-
-  dom.detailTitle.textContent = 'Installation ' + i.id;
-  clear(dom.detail);
-  dom.detail.appendChild(verdict(data.counts));
-  dom.detail.appendChild(kv([
-    ['User', i.userId || 'anonymous'],
-    ['Platform', i.platform],
-    ['Device', [i.manufacturer, i.model].filter(Boolean).join(' ')],
-    ['OS version', i.osVersion],
-    ['App version', i.appVersion],
-    ['SDK version', i.sdkVersion],
-    ['Screen', i.screenWidth && i.screenHeight
-      ? `${i.screenWidth}×${i.screenHeight} @${i.screenDensity ?? '?'}` : null],
-    ['Device class', i.deviceClass],
-    ['Locale', i.locale],
-    ['Timezone', i.timezone],
-    // Environment context only: it carries weight 0.0 in the engine and must not be read as risk.
-    ['Kind', deviceKind(i)],
-    ['First seen', ago(i.firstSeenAt)],
-    ['Last seen', ago(i.lastSeenAt)],
-    ['Human / Automation / Undecided',
-      `${data.counts.HUMAN} / ${data.counts.AUTOMATION} / ${data.counts.UNKNOWN}`],
-  ]));
-
-  dom.detail.appendChild(node('h3', null, `Sessions (${data.sessions.length})`));
-  dom.detail.appendChild(table(SESSION_HEADERS, sessionRows(data.sessions),
-    (idx) => navigate('session/' + data.sessions[idx].id)));
-
-  dom.detail.appendChild(node('h3', null, 'Recent analyses'));
-  dom.detail.appendChild(table(RESULT_HEADERS, resultRows(data.recentResults)));
-  if (data.recentResults.length) dom.detail.appendChild(scoreLegend());
+/**
+ * Erase this device's history. The id is spelled out in the form because it is the gate — this is
+ * the one place in the console where a raw installation UUID is worth showing.
+ */
+function eraseDeviceSection(installation) {
+  return eraseSection({
+    heading: 'Erase this device',
+    explain: 'Deletes every session and analysis from this install, and the device row itself. '
+      + 'Its ingest key is kept, so erasing cannot re-open enrollment for it — and an app that is '
+      + 'still installed will report again within seconds and come back as a device with no '
+      + 'history. Any user attached to it is left alone; use the form below for that. This cannot '
+      + 'be undone.',
+    token: installation.id,
+    label: 'Type the installation id to confirm erasure',
+    run: () => eraseDevice(installation.id),
+    receipt: (r) => `Erased device: ${r.deletedResults} results, ${r.deletedSessions} sessions. `
+      + 'Its ingest key was kept.',
+  });
 }
 
-async function showSession(sessionId) {
-  const data = await api('/v1/sessions/' + encodeURIComponent(sessionId));
-  const s = data.session;
-
-  dom.detailTitle.textContent = 'Session ' + s.id;
-  clear(dom.detail);
-  dom.detail.appendChild(kv([
-    ['User', s.userId || 'anonymous'],
-    ['Installation', shortId(s.installationId)],
-    ['Latest verdict', pill(s.latestClassification)],
-    ['Latest automation score', meter(s.latestAutomationScore, true)],
-    ['Latest confidence', meter(s.latestConfidence)],
-    ['Analyses', s.resultCount],
-    ['Context', s.context],
-    ['Started (client, untrusted)', ago(s.startedAtClient)],
-    ['First received (server)', ago(s.firstReceivedAt)],
-    ['Last received (server)', ago(s.lastReceivedAt)],
-  ]));
-
-  dom.detail.appendChild(node('h3', null, 'Analyses, oldest first'));
-  dom.detail.appendChild(table(RESULT_HEADERS, resultRows(data.results)));
-  if (data.results.length) dom.detail.appendChild(scoreLegend());
+/** Erase the person. Reaches every device they signed into, not just this one. */
+function eraseUserSection(externalUserId) {
+  return eraseSection({
+    heading: 'Erase this user',
+    explain: 'Deletes every result and session attributed to ' + externalUserId + ', on every '
+      + 'device. Installations are detached, not deleted: an installation id belongs to an app '
+      + 'install, not to a person, and a later anonymous session from it is not this user’s data. '
+      + 'This cannot be undone.',
+    token: externalUserId,
+    label: 'Type the user id to confirm erasure',
+    run: () => eraseUser(externalUserId),
+    receipt: (r) => `Erased ${r.externalUserId}: ${r.deletedResults} results, `
+      + `${r.deletedSessions} sessions, ${r.detachedInstallations} installations detached.`,
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
-// Routing — the hash is the whole router, so a drill-down is linkable and Back works
+// Routing — the hash is the whole router, so a device page is linkable and Back works
 // ------------------------------------------------------------------------------------------------
 
 function navigate(route) {
@@ -830,24 +532,20 @@ async function renderRoute() {
   const [kind, ...rest] = hash.split('/');
   const id = decodeURIComponent(rest.join('/'));
 
-  if (!kind || !id) {
+  if (kind !== 'device' || !id) {
     dom.detailPanel.hidden = true;
     return;
   }
 
   dom.detailPanel.hidden = false;
-  dom.back.hidden = history.length <= 1;
   // Retitled before the fetch, so a failed load cannot leave the previous view's heading above an
   // empty panel — a stale title is how a dashboard tells a lie.
-  dom.detailTitle.textContent = kind.charAt(0).toUpperCase() + kind.slice(1) + ' ' + id;
+  dom.detailTitle.textContent = 'Device';
   clear(dom.detail);
   dom.detail.appendChild(node('p', 'empty', 'Loading…'));
 
   try {
-    if (kind === 'user') await showUser(id);
-    else if (kind === 'installation') await showInstallation(id);
-    else if (kind === 'session') await showSession(id);
-    else dom.detailPanel.hidden = true;
+    await showDevice(id);
     clearError();
   } catch (error) {
     clear(dom.detail);
@@ -863,7 +561,7 @@ async function renderRoute() {
 
 async function reload() {
   try {
-    await Promise.all([loadStats(), loadUsers(false), loadInstallations(false)]);
+    await Promise.all([loadStats(), loadDevices()]);
     clearError();
   } catch (error) {
     showError(error.message);
@@ -872,29 +570,6 @@ async function reload() {
 }
 
 dom.refresh.addEventListener('click', () => reload());
-dom.since.addEventListener('change', () => reload());
-dom.classification.addEventListener('change', () => reload());
-dom.limit.addEventListener('change', () => reload());
-dom.identity.addEventListener('change', () => reload());
-dom.instLimit.addEventListener('change', () => reload());
-
-dom.more.addEventListener('click', async () => {
-  try {
-    await loadUsers(true);
-  } catch (error) {
-    showError(error.message);
-  }
-});
-
-dom.moreInstallations.addEventListener('click', async () => {
-  try {
-    await loadInstallations(true);
-  } catch (error) {
-    showError(error.message);
-  }
-});
-
-dom.back.addEventListener('click', () => history.back());
 dom.closeDetail.addEventListener('click', () => {
   dom.detailPanel.hidden = true;
   // Leaves history alone deliberately: Back still returns to whatever was open before.

@@ -382,7 +382,9 @@ Three things bite here:
   from the host app's own authenticated backend at runtime.
 
 **4. Watch it.** `open http://<mac-ip>:8000/ui` — there is no key to enter — and the installation
-appears with its device row, sessions, per-signal values and clock skew. Expect `UNKNOWN` for the
+appears as a device row with its gesture count, human/automation/undecided tallies, and one row per
+session — one per visit to the app, because the integration rotates the session when the app returns
+to the foreground. Expect `UNKNOWN` for the
 first ten gestures — that is `minimumGestures`, not a failure (§27).
 
 **Or check the whole rig in one command.** `tools/verify_ios_integration.py` runs on the Mac and tests

@@ -6,7 +6,7 @@ human or like automation?* — by storing aggregates only.
 
 The backend is **optional**. The SDK is local-first and fully functional with no network.
 
-It is implemented and tested: 157 pytest tests, green on SQLite (the fast suite) and against real
+It is implemented and tested: 165 pytest tests, green on SQLite (the fast suite) and against real
 PostgreSQL 16 (the migration, index and `jsonb` suite). Every design statement below describes code
 in `backend/`, not an intention. Its security properties are itemised with their evidence in
 [`hardening.md`](hardening.md).
@@ -20,7 +20,7 @@ curl localhost:8000/readyz      # {"status":"ready"} — this one touches the da
 open localhost:8000/ui          # operator console — no key to enter, the URL is enough
 open localhost:8000/docs        # interactive API, non-production environments only
 
-docker compose run --rm api pytest -q           # → 157 passed
+docker compose run --rm api pytest -q           # → 165 passed
 
 # reachable from a phone on the same Wi-Fi, for real-device testing (see docs/ios.md)
 docker compose -f docker-compose.yml -f docker-compose.device.yml up -d api
@@ -63,27 +63,42 @@ with `environment=production` makes the app refuse to boot rather than start in 
 
 ## The operator console
 
-`GET /ui` — a browser view of the endpoints below, reading only apart from the one erasure call
-described further down: fleet totals, the automation-score histogram, a paginated user list, a
-paginated installation list, and drill-down from either into devices, sessions and individual
-analyses. Three static files
-(`app/static/`), no build step, no dependencies, served by the same app they read from.
+`GET /ui` — a browser view of the endpoints below, reading only apart from the two erasures
+described further down. Three static files (`app/static/`), no build step, no dependencies, served by
+the same app they read from.
 
-There are two lists, not one, because behavior does not always have a person attached. A logged-out
-app keeps reporting with no user id, so it cannot appear in the user list at all — the Installations
-panel is where it shows, with the row marked `logged out` and a filter to isolate exactly those. An
-empty user list plus a busy installation list is the normal picture of an app nobody has signed into,
-and without the second list it reads as "reporting stopped".
+It answers four questions and deliberately no more: how many gestures, how many looked human, how
+many looked like automation, and which device each came from. So there is one row of fleet totals,
+one list of devices, and — on a device — one row per session. The API carries far more per analysis
+(five signal values, confidence, clock skew, privacy mode) and all of it is at `/docs`; a console with
+thirty columns is one nobody reads at all, and the earlier version of this page had grown a
+histogram, score bars, signal chips and a mix bar that no operator was using.
 
-A detail view is written for someone who does not already know the model. It opens with the verdict
-in a sentence (`4 of 8 analyses looked like a real person, and none looked like automation`) rather
-than with six bare counts, spells out that `UNKNOWN` means *undecided* and not *suspicious*, labels
-an emulator as neutral context rather than in the alarm colour (§50), and puts each of the five
-signals behind a one-line explanation of what it measures. Scores render as a bar plus the number —
-the bar only turns red for an automation score, never for a confidence, because a high confidence is
-reassuring and colouring it like a finding would say the opposite. UUIDs are shortened to their
-first eight characters with the full value on hover, and timestamps show as "4 min ago" with the
-absolute time in the tooltip.
+It lists **devices**, not users, because behavior does not always have a person attached. A logged-out
+app keeps reporting with no user id, so it cannot appear in a user list at all; an empty user list
+beside a busy fleet is the normal picture of an app nobody has signed into, and it reads as "reporting
+stopped". One list of installs, with the row marked `logged out`, removes both the second panel and
+the filter that used to be needed to see it.
+
+**Gestures is a maximum, not a sum.** Every report re-states the SDK's whole in-memory gesture window,
+so adding `gestureCount` across reports counts the same tap once per report — a total that climbs
+while the phone lies on a desk. The number shown is the largest window a session was ever seen
+holding, and those add up across sessions because a rotation clears the window. It therefore stops
+rising at `maxGestureHistory` (100 by default), which the tile says on hover.
+`test_gestures_are_counted_per_session_not_per_report` pins the arithmetic.
+
+Two values in this console are routinely misread as accusations, so the detail view spells both out:
+`UNKNOWN` means *undecided* and not *suspicious*, and an emulator is neutral context carrying weight
+0.0 (§50), badged in blue rather than in the alarm colour. The view opens with the verdict in a
+sentence (`4 of 8 analyses looked like a real person, and none looked like automation`) rather than
+with bare counts. Neither the automation score nor the confidence is drawn at all — as bars they read
+identically, and a high confidence is *reassuring*. Timestamps show as "4 min ago" with the absolute
+time in the tooltip.
+
+One row per session means one row per visit, which is a *host* decision, not an SDK one: the SDK
+rotates a session on a cold start and after an idle gap longer than `sessionTimeoutMinutes` (30), so
+an app that wants "closing it ends the visit" calls `resetSession()` when it returns to the
+foreground. The iOS integration in this tree does exactly that.
 
 ```bash
 # fill a local database with a plausible fleet first, so there is something to look at
@@ -103,23 +118,33 @@ What the console deliberately is not:
   credential — because the endpoints behind it have none either. Opening the URL is the whole
   interaction, and the page can do exactly what a `curl` against the same address can do, no more.
   **That is the exposure to be clear about: whoever can reach this port can read every user's
-  behavioral history and erase users.** Reachability is the access control here, the same trade
-  self-enrollment makes; bind it to a network you trust or put a proxy in front of it.
-- **Not able to write, except to erase.** The one non-GET it can issue is
-  `DELETE /v1/users/{id}` — cascading erasure, for a deletion request. It sits on that user's own
-  page, never on a list row, and the button stays inert until the `externalUserId` is typed out.
-  Erasure is irreversible, so the gate is a value that has to be reproduced rather than a dialog
-  dismissed by reflex; `python -m app.cli` still does the same job. Nothing else is writable: no
-  configuration, no threshold, no re-classification, no ingest. With no credential in front of it,
-  that typed-id gate is the only thing between a mis-click and an erasure — another reason the port
-  matters more than the page.
+  behavioral history, erase users and erase devices.** Reachability is the access control here, the
+  same trade self-enrollment makes; bind it to a network you trust or put a proxy in front of it.
+- **Not able to write, except to erase.** Two non-GETs, both deletes, both on a device's own page and
+  never on a list row: `DELETE /v1/installations/{id}` clears one install's history and its device
+  row, and `DELETE /v1/users/{id}` is the cascading erasure for a subject-access request, reaching
+  every device that person signed into. Each button stays inert until the id is typed out — erasure is
+  irreversible, so the gate is a value that has to be reproduced rather than a dialog dismissed by
+  reflex; `python -m app.cli` still does the same job. The two exist separately because they are
+  different operations: a logged-out install has no user id to delete by, so without the device one
+  there was no way to clear a test device or a stale demo row short of a database session. Nothing
+  else is writable: no configuration, no threshold, no re-classification, no ingest. With no
+  credential in front of them, that typed-id gate is the only thing between a mis-click and an
+  erasure — another reason the port matters more than the page.
+- **Erasing a device does not re-open its enrollment.** `installation_keys` has no foreign key to
+  `installations`, so the ingest key survives the erasure and a second
+  `POST /v1/installations/{id}/enroll` still answers `409`. Data deletion must not become a way
+  around revocation. The visible consequence, which the form states out loud: an app that is still
+  installed reports again within seconds and comes back as a device with no history.
+- **Clearing everything is an operator command, not a button.** `python -m app.cli purge
+  --retention-days 0` applies the retention window with no window, which is the honest way to empty a
+  demo database. A "delete all" control on a page with no credential is not a feature.
 - **Served in every environment.** There is no flag for this any more: with no credential to
   withhold, withholding the page would hide a view, not an access. The decision that matters is who
   can reach the port.
 
 It shows no coordinates, no pressure samples and no gesture paths, because there are none to show —
-the ingest schema has no field that can carry one. `pressureCapable: false` appears as the flag
-`no pressure`, which is a capability, not a measurement, and is never a risk input on its own (§31).
+the ingest schema has no field that can carry one.
 
 ## Operating it
 
@@ -372,7 +397,8 @@ detected" hands the attacker a free oracle to tune against.
 | `GET /v1/installations/{installation_id}` | device whitelist, sessions, score history |
 | `GET /v1/sessions/{session_id}` | session detail + its results |
 | `GET /v1/stats/summary?since=` | classification distribution, automation rate, score histogram |
-| `DELETE /v1/users/{external_user_id}` | cascading erasure (GDPR/KVKK) |
+| `DELETE /v1/users/{external_user_id}` | cascading erasure (GDPR/KVKK): results and sessions deleted, installations detached |
+| `DELETE /v1/installations/{installation_id}` | erase one install's history and its device row; its ingest key is **kept**, so enrollment does not re-open |
 | `GET /healthz`, `GET /readyz` | liveness / readiness |
 | `GET /ui` | the operator console above — a client of these endpoints, not one of them |
 
@@ -380,11 +406,11 @@ A logged-out app is only visible through the installation list. `clearUser()` ro
 and drops the user id; the SDK keeps analysing and keeps reporting, so the results land on the
 installation with `userId: null` and cannot appear under any user. `GET /v1/users` being empty
 therefore means "nobody is signed in", not "nothing is arriving" — `GET /v1/installations` is where
-that traffic shows, and the console has a panel for it.
+that traffic shows, and it is the one list the console draws.
 
-Read endpoints take **no credential at all** — including `DELETE /v1/users/{id}`. Anything that can
-reach the address can read and erase; see the console section above for why, and for what to do about
-it (bind the port, or front it with a proxy).
+Read endpoints take **no credential at all** — including both deletes. Anything that can reach the
+address can read every user's behavioral history and erase a user or a device; see the console section
+above for why, and for what to do about it (bind the port, or front it with a proxy).
 
 ### Provisioning endpoints
 

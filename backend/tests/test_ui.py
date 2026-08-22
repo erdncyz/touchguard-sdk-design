@@ -97,12 +97,13 @@ def test_the_page_it_serves_can_actually_read(client):
     assert client.get("/v1/users").status_code == 200
 
 
-def test_erasure_is_the_only_write_the_console_can_issue(js: str):
-    """One write, and the tests say which one.
+def test_deletion_is_the_only_write_the_console_can_issue(js: str):
+    """Every write is a delete, and there is one place in the file where a method is set.
 
-    The console reads; the single exception is `DELETE /v1/users/{id}` for a deletion request. This
-    test is the boundary: it fails if a second non-GET appears, which is how "just one more button"
-    gets noticed while it is still one button.
+    The console reads. The exceptions are two erasures — a device and a person — and they share a
+    single `destroy()` primitive, so this assertion stays an equality on `method:` rather than a
+    count that has to be raised each time a button is added. It fails the moment anything that is
+    not a delete appears, which is how "just one more write" gets noticed while it is still one.
     """
     methods = set(re.findall(r"method:\s*'([A-Z]+)'", js))
     assert methods == {"DELETE"}, methods
@@ -118,18 +119,34 @@ def test_erasure_is_gated_behind_typing_the_id(js: str):
 
     A `confirm()` dialog would satisfy a checklist and protect nobody: it is dismissed by reflex.
     Requiring the id to be reproduced is the same friction the CLI gets from being a command you
-    have to write out.
+    have to write out. One comparison covers both forms because both are built by `eraseSection`.
     """
     assert "confirm(" not in js
-    # The value must match the id exactly, and the button starts dead.
-    assert "input.value.trim() !== externalUserId" in js
+    # The typed value must match the target exactly, and the button starts dead.
+    assert "input.value.trim() !== token" in js
     assert "button.disabled = true" in js
 
 
-def test_erasure_of_an_unknown_user_is_404_not_a_silent_success(client):
-    # There is no credential in front of this, so the only thing standing between a mis-click and an
-    # erasure is the typed-id gate above; what the server still owes is an honest answer.
+def test_both_erasures_are_reachable_and_distinguishable(js: str):
+    """Two erasures, and the page must not let them be confused for each other.
+
+    A device erasure removes one install's history; a user erasure reaches every device that person
+    signed into. Same red form, very different blast radius, so each states its own scope — and the
+    device form exists at all because a logged-out install has no user id to delete by.
+    """
+    assert "'/v1/installations/'" in js
+    assert "Erase this device" in js
+    assert "Erase this user" in js
+    assert "on every " in js  # the user form says its reach is not just this device
+    assert "ingest key is kept" in js  # and the device form says what erasing does not undo
+
+
+def test_erasure_of_something_unknown_is_404_not_a_silent_success(client):
+    # There is no credential in front of either of these, so the only thing standing between a
+    # mis-click and an erasure is the typed-id gate above; what the server still owes is an honest
+    # answer rather than a 200 that erased nothing.
     assert client.delete("/v1/users/whoever").status_code == 404
+    assert client.delete("/v1/installations/8f14e45f-ea16-4c2b-9c1a-5d7f0a3b6e21").status_code == 404
 
 
 def test_the_detail_view_says_what_unknown_and_emulator_mean(js: str):
@@ -149,17 +166,21 @@ def test_the_detail_view_says_what_unknown_and_emulator_mean(js: str):
     assert "badge automation" not in js
 
 
-def test_confidence_is_never_coloured_as_risk(js: str):
-    """A high confidence is reassuring; a high automation score is the finding.
+def test_the_console_shows_no_number_it_could_colour_as_an_accusation(js: str):
+    """The page draws verdicts, not scores.
 
-    `meter()` only paints red when the caller opts in, so the opt-in must appear on the score
-    columns and never on the confidence ones — otherwise `confidence 0.95` renders in the same red
-    as an automation verdict and reads as "very suspicious".
+    `0.73` and `confidence 0.95` are the two values this console kept getting wrong: a high
+    automation score is the finding, a high confidence is *reassuring*, and drawn in the same red
+    bar they read identically. They are gone from the page rather than carefully coloured — the API
+    still returns both, at `/docs`, for a reader who wants them.
+
+    So the only thing left that carries colour is the classification pill, and the counts beside it.
     """
-    assert "meter(s.latestAutomationScore, true)" in js
-    assert "meter(r.automationScore, true)" in js
-    assert "meter(s.latestConfidence)" in js
-    assert "meter(r.confidence)" in js
+    assert "confidence" not in js.lower()
+    assert "automationScore" not in js
+    assert "meter(" not in js
+    # The three pill classes are the whole colour vocabulary, and each is a verdict, not a number.
+    assert "'pill ' + classification" in js
 
 
 def test_the_console_builds_nodes_without_innerhtml(js: str):
@@ -208,11 +229,12 @@ def test_every_endpoint_the_console_fetches_is_a_real_route(client, js: str):
         assert path in published or path in stripped, f"{path} is not a route"
 
 
-def test_the_console_renders_a_seeded_user_end_to_end(api):
+def test_the_console_renders_what_it_asks_for_end_to_end(api):
     """Not a browser test — a contract test.
 
     Every field the page reads by name is asserted present here, so a rename in `schemas.py` breaks
-    a test instead of blanking a column nobody notices.
+    a test instead of blanking a column nobody notices. The list is short because the page is: five
+    fleet numbers, one row per device, one row per session.
     """
     from .conftest import balanced_payload
 
@@ -220,50 +242,67 @@ def test_the_console_renders_a_seeded_user_end_to_end(api):
     assert api.post(body).status_code == 202
 
     stats = api.get("/v1/stats/summary").json()
-    for field in (
-        "totalResults", "counts", "automationRate", "uniqueInstallations", "uniqueUsers",
-        "scoreHistogram", "accessibilitySessions", "emulatorInstallations",
-    ):
+    for field in ("counts", "totalGestures", "uniqueInstallations"):
         assert field in stats, field
-    assert len(stats["scoreHistogram"]) == 10
-    assert {"from", "to", "count"} <= set(stats["scoreHistogram"][0])
+    assert stats["totalGestures"] >= 1
 
-    page = api.get("/v1/users").json()
-    assert {"items", "nextCursor"} <= set(page)
-    user = page["items"][0]
-    assert {"externalUserId", "installationCount", "counts", "lastSeenAt"} <= set(user)
+    page = api.get("/v1/installations").json()
+    row = next(i for i in page["items"] if i["id"] == body["installationId"])
+    assert {"id", "userId", "manufacturer", "model", "counts", "gestureCount", "sessionCount",
+            "lastSeenAt"} <= set(row)
+    assert row["gestureCount"] == body["analysis"]["gestureCount"]
 
-    detail = api.get(f"/v1/users/{user['externalUserId']}").json()
-    assert {"user", "installations", "recentSessions"} <= set(detail)
+    detail = api.get(f"/v1/installations/{body['installationId']}").json()
+    assert {"installation", "counts", "sessions"} <= set(detail)
+    installation = detail["installation"]
+    assert {"userId", "platform", "osVersion", "appVersion", "sdkVersion", "isEmulator",
+            "screenWidth", "screenHeight", "firstSeenAt", "lastSeenAt"} <= set(installation)
 
-    installation = detail["installations"][0]
-    assert {"id", "platform", "manufacturer", "model", "osVersion", "appVersion", "sdkVersion",
-            "isEmulator", "lastSeenAt", "screenWidth", "screenHeight", "screenDensity",
-            "deviceClass", "locale", "timezone", "firstSeenAt"} <= set(installation)
+    session = detail["sessions"][0]
+    assert {"latestClassification", "gestureCount", "counts", "startedAtClient",
+            "firstReceivedAt"} <= set(session)
+    assert session["gestureCount"] == body["analysis"]["gestureCount"]
+    assert sum(session["counts"].values()) == 1
 
-    installation_detail = api.get(f"/v1/installations/{installation['id']}").json()
-    assert {"installation", "counts", "sessions", "recentResults"} <= set(installation_detail)
 
-    session = installation_detail["sessions"][0]
-    assert {"id", "latestClassification", "latestAutomationScore", "latestConfidence",
-            "resultCount", "context", "lastReceivedAt", "startedAtClient", "firstReceivedAt",
-            "installationId", "userId"} <= set(session)
+def test_gestures_are_counted_per_session_not_per_report(api):
+    """The number an operator reads as "how much did this person touch".
 
-    session_detail = api.get(f"/v1/sessions/{session['id']}").json()
-    result = session_detail["results"][0]
-    assert {"classification", "automationScore", "confidence", "gestureCount",
-            "classificationReason", "action", "privacyMode", "signals", "contextFlags",
-            "receivedAt", "clockSkewSeconds"} <= set(result)
-    # The console reads `signal.availability` and `signal.value` for each of the five signals.
-    assert {"value", "availability"} <= set(result["signals"]["timing"])
+    Every report re-states the whole in-memory gesture window, so summing `gestureCount` over
+    reports counts the same taps once per report — a total that climbs while the phone lies on a
+    desk. The honest figure is the largest window a session was ever seen holding, and those add up
+    across sessions because a rotation clears the window.
+    """
+    from .conftest import balanced_payload
+
+    installation = "8f14e45f-ea16-4c2b-9c1a-5d7f0a3b6e21"
+    first = "11111111-1111-4111-8111-111111111111"
+    second = "22222222-2222-4222-8222-222222222222"
+
+    for gestures in (12, 18, 15):  # one session, three reports of a growing then trimmed window
+        assert api.post(
+            balanced_payload(installation_id=installation, session_id=first, gesture_count=gestures)
+        ).status_code == 202
+    assert api.post(
+        balanced_payload(installation_id=installation, session_id=second, gesture_count=7)
+    ).status_code == 202
+
+    detail = api.get(f"/v1/installations/{installation}").json()
+    per_session = {s["id"]: s["gestureCount"] for s in detail["sessions"]}
+    assert per_session[first] == 18, "the largest window, not the sum of the three reports"
+    assert per_session[second] == 7
+
+    row = next(i for i in api.get("/v1/installations").json()["items"] if i["id"] == installation)
+    assert row["gestureCount"] == 25, "per-session maxima, added up"
+    assert api.get("/v1/stats/summary").json()["totalGestures"] == 25
 
 
 def test_the_console_can_see_a_logged_out_install(api, js: str):
-    """The complaint this panel answers: "data arrives while logged in, stops after logout".
+    """The complaint this list answers: "data arrives while logged in, stops after logout".
 
-    It never stopped — a logged-out report carries no user id, so it could not appear in the only
-    list the console had. The Installations panel is where it shows, so the panel's fetch, its
-    filter, and every field it reads by name are asserted here.
+    It never stopped — a logged-out report carries no user id, so it cannot appear in `/v1/users` at
+    all. The console lists *devices* for exactly that reason: one row per install, whether or not
+    anyone is signed in, with the row labelled rather than left blank.
     """
     from .conftest import balanced_payload
 
@@ -273,16 +312,15 @@ def test_the_console_can_see_a_logged_out_install(api, js: str):
     # The user list is empty — correctly so, and that emptiness is what looked like a stop.
     assert api.get("/v1/users").json()["items"] == []
 
-    page = api.get("/v1/installations", params={"identity": "anonymous"}).json()
+    page = api.get("/v1/installations").json()
     assert {"items", "nextCursor"} <= set(page)
     row = next(i for i in page["items"] if i["id"] == body["installationId"])
     assert row["userId"] is None
-    assert {"counts", "resultCount", "sessionCount", "manufacturer", "model", "platform",
-            "osVersion", "isEmulator", "lastSeenAt"} <= set(row)
     assert row["resultCount"] >= 1
 
+    # No filter to set: the one list the console draws already contains it.
     assert "'/v1/installations'" in js
-    assert "identity: dom.identity.value" in js
+    assert "logged out" in js
 
 
 def test_the_erasure_receipt_carries_the_fields_the_console_reports(api):

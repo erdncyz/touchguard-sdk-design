@@ -1,5 +1,9 @@
 /* Operator console styles. System fonts only: `style-src 'self'` and `default-src 'none'` mean no
-   external stylesheet and no font fetch, and an internal tool is not worth a webfont round trip. */
+   external stylesheet and no font fetch, and an internal tool is not worth a webfont round trip.
+
+   Only what the page uses. The histogram, score meters, signal chips, mix bar and device cards that
+   used to live here went with the fields they drew — a stylesheet that outlives its markup is how a
+   simplified page grows back. */
 
 :root {
   --bg: #0f1115;
@@ -23,7 +27,7 @@ body {
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
 .muted { color: var(--muted); }
 
@@ -44,9 +48,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 }
 
 .brand strong { letter-spacing: .02em; }
-.brand span { margin-left: .5rem; }
+.brand span { margin-left: .5rem; font-size: 12px; }
 
-input, select, button {
+input, button {
   font: inherit;
   color: var(--text);
   background: #0d1017;
@@ -56,22 +60,12 @@ input, select, button {
 }
 
 input { min-width: 15rem; }
-input:focus, select:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 button { cursor: pointer; }
 button[type="submit"] { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
 button.ghost { background: transparent; }
 button.ghost:hover, button[type="submit"]:hover { filter: brightness(1.15); }
-
-.notice {
-  margin: 0;
-  padding: .6rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  background: #131720;
-  color: var(--muted);
-  font-size: 13px;
-}
-.notice strong { color: var(--text); }
 
 .error {
   margin: 1rem 1.25rem 0;
@@ -96,7 +90,7 @@ main {
   flex-direction: column;
   gap: 1rem;
   padding: 1rem 1.25rem;
-  max-width: 1200px;
+  max-width: 1100px;
 }
 
 .panel {
@@ -115,10 +109,9 @@ main {
   margin-bottom: .75rem;
 }
 
-h2 { font-size: 15px; margin: 0; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+h2 { font-size: 15px; margin: 0 0 .75rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.panel-head h2 { margin-bottom: 0; }
 h3 { font-size: 13px; margin: 1.25rem 0 .5rem; color: var(--muted); font-weight: 600; }
-
-.controls { display: flex; align-items: center; gap: .4rem; font-size: 13px; color: var(--muted); }
 
 .hint { color: var(--muted); font-size: 12px; margin: .6rem 0 0; }
 
@@ -126,7 +119,7 @@ h3 { font-size: 13px; margin: 1.25rem 0 .5rem; color: var(--muted); font-weight:
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: .6rem;
 }
 
@@ -137,31 +130,10 @@ h3 { font-size: 13px; margin: 1.25rem 0 .5rem; color: var(--muted); font-weight:
   background: #12151c;
 }
 .tile .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
-.tile .value { font-size: 20px; font-variant-numeric: tabular-nums; margin-top: .15rem; }
+.tile .value { font-size: 22px; font-variant-numeric: tabular-nums; margin-top: .15rem; }
 .tile.human .value { color: var(--human); }
 .tile.automation .value { color: var(--automation); }
 .tile.unknown .value { color: var(--unknown); }
-
-/* --- histogram ---------------------------------------------------------------------------- */
-
-.histogram {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: .35rem;
-  align-items: end;
-  height: 8rem;
-}
-
-.bucket { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; }
-.bucket .bar {
-  background: var(--accent);
-  border-radius: 3px 3px 0 0;
-  min-height: 2px;
-}
-/* Buckets at or above the 0.75 automation threshold, so the shape is readable at a glance. */
-.bucket.high .bar { background: var(--automation); }
-.bucket .count { font-size: 11px; font-variant-numeric: tabular-nums; }
-.bucket .range { font-size: 10px; color: var(--muted); margin-top: .2rem; }
 
 /* --- tables ------------------------------------------------------------------------------- */
 
@@ -198,8 +170,6 @@ tbody tr.clickable:hover { background: #1d222c; }
 .pill.AUTOMATION { background: #2a1517; color: var(--automation); }
 .pill.UNKNOWN { background: #2a2313; color: var(--unknown); }
 
-.flag { color: var(--muted); font-size: 11px; margin-right: .4rem; }
-
 /* --- verdict headline --------------------------------------------------------------------- */
 
 /* The first thing in a detail view: the answer, then the sentence that explains the word. */
@@ -219,96 +189,7 @@ tbody tr.clickable:hover { background: #1d222c; }
 .verdict:has(.pill.AUTOMATION) { border-left-color: var(--automation); }
 .verdict:has(.pill.UNKNOWN) { border-left-color: var(--unknown); }
 
-/* --- classification mix bar ---------------------------------------------------------------- */
-
-.mix {
-  display: flex;
-  height: 1.35rem;
-  border-radius: 5px;
-  overflow: hidden;
-  margin: .9rem 0 0;
-  background: #0d1017;
-}
-.mix .seg {
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  line-height: 1.35rem;
-  min-width: 1.4rem;
-  color: #0d1017;
-  font-weight: 700;
-}
-.mix .seg.HUMAN { background: var(--human); }
-.mix .seg.AUTOMATION { background: var(--automation); }
-.mix .seg.UNKNOWN { background: var(--unknown); }
-
-/* --- score meters -------------------------------------------------------------------------- */
-
-/* A number and a bar in the same cell: the bar makes a column scannable, the number stays quotable. */
-.meter { display: flex; align-items: center; gap: .45rem; }
-.meter .track {
-  width: 3.5rem;
-  height: 5px;
-  border-radius: 3px;
-  background: #262b35;
-  overflow: hidden;
-  flex: none;
-}
-.meter .fill { height: 100%; background: var(--accent); }
-.meter.high .fill { background: var(--automation); }
-.meter .num { font-variant-numeric: tabular-nums; font-size: 12px; }
-
-/* --- signal chips -------------------------------------------------------------------------- */
-
-.signals { display: flex; gap: .25rem; flex-wrap: wrap; }
-.chip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  padding: .05rem .35rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #12151c;
-  cursor: help;
-}
-/* At or above its own high threshold — the level at which a signal can corroborate another. */
-.chip.hot { border-color: var(--automation); color: var(--automation); }
-/* Unavailable, drawn as absent evidence rather than as a problem. */
-.chip.off { color: var(--muted); border-style: dashed; }
-
-/* --- device cards -------------------------------------------------------------------------- */
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: .6rem;
-}
-
-/* A button, not a div: keyboard focus and Enter come for free, and a card that navigates should be
-   reachable the same way a link is. */
-.card {
-  display: block;
-  text-align: left;
-  padding: .6rem .7rem;
-  background: #12151c;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.card:hover { background: #1d222c; border-color: #3a424f; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .3rem; }
-.card-line { font-size: 12px; color: var(--text); }
-.card-line.muted { color: var(--muted); }
-.card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  margin-top: .45rem;
-  padding-top: .4rem;
-  border-top: 1px dotted var(--line);
-  font-size: 11px;
-  color: var(--muted);
-}
+/* --- badges ------------------------------------------------------------------------------- */
 
 .badge {
   font-size: 10px;
@@ -346,6 +227,9 @@ tbody tr.clickable:hover { background: #1d222c; }
   border-top: 1px solid var(--automation);
 }
 .erase h3 { color: var(--automation); margin-top: 0; }
+/* Two erasures can appear together — this device, and the person signed into it. The second is the
+   wider one, so it is separated but not re-announced with a second full-weight rule. */
+.erase + .erase { margin-top: 1rem; border-top-style: dashed; }
 
 .erase-form { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .6rem; }
 .erase-form input { min-width: 20rem; }

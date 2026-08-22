@@ -268,6 +268,15 @@ class SessionOut(BaseModel):
     latestConfidence: float
     resultCount: int
     context: str | None
+    #: How many gestures this session was ever seen holding — the largest `gestureCount` of any of
+    #: its analyses, not a sum: every report re-states the whole in-memory window, so adding them up
+    #: would count the same taps once per report. It therefore stops rising at the SDK's
+    #: `maxGestureHistory` (100 by default), which is a memory bound, not a measurement of the
+    #: person. `resultCount` above is analyses, which is a different number and easy to confuse.
+    gestureCount: int = 0
+    #: The session's own verdict tally, so a row can say "5 human, 0 automation" without fetching
+    #: every analysis in it.
+    counts: ClassificationCounts = ClassificationCounts()
 
 
 class ResultOut(BaseModel):
@@ -327,6 +336,9 @@ class InstallationSummary(InstallationOut):
     counts: ClassificationCounts
     resultCount: int
     sessionCount: int
+    #: Gestures across every session of this install — the per-session maxima added up, for the
+    #: reason given on ``SessionOut.gestureCount``.
+    gestureCount: int = 0
 
 
 class InstallationDetail(BaseModel):
@@ -389,6 +401,8 @@ class StatsSummary(BaseModel):
     automationRate: float
     uniqueInstallations: int
     uniqueUsers: int
+    #: Gestures across the whole fleet, per-session maxima added up (see ``SessionOut``).
+    totalGestures: int = 0
     scoreHistogram: list[ScoreBucket]
     accessibilitySessions: int
     emulatorInstallations: int
@@ -399,3 +413,23 @@ class DeletionReceipt(BaseModel):
     deletedResults: int
     deletedSessions: int
     detachedInstallations: int
+
+
+class InstallationDeletionReceipt(BaseModel):
+    """What erasing one device actually removed.
+
+    Deliberately not ``DeletionReceipt``: erasing a *user* is a subject-access request and detaches
+    installations, while erasing a *device* removes one install's history and leaves other people's
+    data alone. Two shapes rather than one with unused fields, so a reader of either receipt cannot
+    mistake which operation produced it.
+    """
+
+    installationId: uuid.UUID
+    deletedResults: int
+    deletedSessions: int
+    #: The ingest key is **not** deleted with the history. It lives in its own table with no foreign
+    #: key here, so erasing a device cannot re-open enrollment for it — a revoked install stays
+    #: revoked, and an install that already enrolled still gets `409` on a second attempt. The
+    #: consequence to state plainly: a live app that is still installed will report again within
+    #: seconds and reappear as a device with no history.
+    ingestKeyRetained: bool

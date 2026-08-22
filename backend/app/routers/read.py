@@ -35,6 +35,7 @@ from ..models import AnalysisResult, Classification, Installation, Session, User
 from ..schemas import (
     ClassificationCounts,
     DeletionReceipt,
+    InstallationDeletionReceipt,
     InstallationDetail,
     InstallationOut,
     InstallationPage,
@@ -63,7 +64,12 @@ def _f(value: Decimal | float | None) -> float | None:
     return float(value) if value is not None else None
 
 
-def _session_out(session: Session, external_user_id: str | None) -> SessionOut:
+def _session_out(
+    session: Session,
+    external_user_id: str | None,
+    gestures: int = 0,
+    counts: ClassificationCounts | None = None,
+) -> SessionOut:
     return SessionOut(
         id=session.id,
         installationId=session.installation_id,
@@ -76,6 +82,68 @@ def _session_out(session: Session, external_user_id: str | None) -> SessionOut:
         latestConfidence=float(session.latest_confidence),
         resultCount=session.result_count,
         context=session.context,
+        gestureCount=gestures,
+        counts=counts or ClassificationCounts(),
+    )
+
+
+def _sessions_out(db: DbSession, sessions: list[Session], external_user_id: str | None) -> list[SessionOut]:
+    """Serialize a list of sessions, with their gesture totals and verdict tallies.
+
+    Two grouped queries for the whole list rather than two per session: these are drawn as table
+    rows, and a per-row query is how a twenty-row page becomes forty round trips.
+    """
+    if not sessions:
+        return []
+
+    ids = [s.id for s in sessions]
+    gestures = dict(
+        db.execute(
+            select(AnalysisResult.session_id, func.max(AnalysisResult.gesture_count))
+            .where(AnalysisResult.session_id.in_(ids))
+            .group_by(AnalysisResult.session_id)
+        ).all()
+    )
+    counts: dict[uuid.UUID, list[tuple[Classification, int]]] = {}
+    for session_id, cls, total in db.execute(
+        select(AnalysisResult.session_id, AnalysisResult.classification, func.count())
+        .where(AnalysisResult.session_id.in_(ids))
+        .group_by(AnalysisResult.session_id, AnalysisResult.classification)
+    ):
+        counts.setdefault(session_id, []).append((cls, total))
+
+    return [
+        _session_out(s, external_user_id, gestures.get(s.id) or 0, _counts(counts.get(s.id, [])))
+        for s in sessions
+    ]
+
+
+def _gestures_by_installation(db: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Gestures per installation: the per-session maxima, added up.
+
+    A report re-states the whole in-memory gesture window, so `SUM(gesture_count)` over results
+    would count one tap once per report — a number that grows while nobody touches anything. The
+    max within a session is the honest figure, and those *are* additive across sessions because the
+    window is cleared when a session rotates.
+    """
+    if not ids:
+        return {}
+
+    per_session = (
+        select(
+            AnalysisResult.installation_id.label("installation_id"),
+            func.max(AnalysisResult.gesture_count).label("gestures"),
+        )
+        .where(AnalysisResult.installation_id.in_(ids))
+        .group_by(AnalysisResult.installation_id, AnalysisResult.session_id)
+        .subquery()
+    )
+    return dict(
+        db.execute(
+            select(per_session.c.installation_id, func.sum(per_session.c.gestures)).group_by(
+                per_session.c.installation_id
+            )
+        ).all()
     )
 
 
@@ -276,7 +344,7 @@ def get_user(
             counts=_counts(counts),
         ),
         installations=[_installation_out(i, user.external_user_id) for i in installations],
-        recentSessions=[_session_out(s, user.external_user_id) for s in sessions],
+        recentSessions=_sessions_out(db, sessions, user.external_user_id),
     )
 
 
@@ -389,6 +457,7 @@ def list_installations(
             .group_by(Session.installation_id)
         ).all()
     )
+    gestures = _gestures_by_installation(db, ids)
 
     # One query for the whole page's user ids, rather than one per row.
     externals = dict(
@@ -408,6 +477,7 @@ def list_installations(
                 counts=counts,
                 resultCount=counts.HUMAN + counts.AUTOMATION + counts.UNKNOWN,
                 sessionCount=sessions.get(installation.id, 0),
+                gestureCount=gestures.get(installation.id) or 0,
             )
         )
     next_cursor = (
@@ -463,8 +533,56 @@ def get_installation(
     return InstallationDetail(
         installation=_installation_out(installation, external),
         counts=_counts(counts),
-        sessions=[_session_out(s, external) for s in sessions],
+        sessions=_sessions_out(db, sessions, external),
         recentResults=[_result_out(r, external) for r in results],
+    )
+
+
+@router.delete(
+    "/installations/{installation_id}",
+    response_model=InstallationDeletionReceipt,
+    summary="Erase one device's history",
+)
+def delete_installation(
+    installation_id: uuid.UUID, db: DbSession = Depends(get_db)
+) -> InstallationDeletionReceipt:
+    """Erase one install: its results, its sessions, and the device row itself.
+
+    The companion to `DELETE /v1/users/{id}`, and needed because that one cannot reach everything.
+    A logged-out install has no user id to delete by — it is behavior attributable to nobody — so
+    without this endpoint the only way to clear a test device or a stale demo row is a database
+    session. Erasing by device is also the narrower operation of the two: it touches one install and
+    nothing else, where erasing a user reaches across every device they signed into.
+
+    Two things are deliberately *not* deleted:
+
+    - **The ingest key.** It lives in `installation_keys`, which has no foreign key here, so this
+      erasure cannot re-open enrollment for an install that already has a key or has been revoked
+      (`POST /v1/installations/{id}/enroll` still answers `409`). Data deletion must not be a way
+      around revocation. The visible consequence: an app that is still installed reports again within
+      seconds and reappears as a device with no history.
+    - **The user row**, when one is attached. Erasing a device is not a subject-access request, and
+      the person may have other devices; `DELETE /v1/users/{id}` is the operation that means "erase
+      this person".
+    """
+    installation = db.get(Installation, installation_id)
+    if installation is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="unknown installation")
+
+    deleted_results = db.execute(
+        delete(AnalysisResult).where(AnalysisResult.installation_id == installation_id)
+    ).rowcount
+    deleted_sessions = db.execute(
+        delete(Session).where(Session.installation_id == installation_id)
+    ).rowcount
+    db.delete(installation)
+    db.flush()
+
+    return InstallationDeletionReceipt(
+        installationId=installation_id,
+        deletedResults=deleted_results or 0,
+        deletedSessions=deleted_sessions or 0,
+        ingestKeyRetained=True,
     )
 
 
@@ -492,7 +610,7 @@ def get_session(
         )
     )
     return SessionDetail(
-        session=_session_out(session, external),
+        session=_sessions_out(db, [session], external)[0],
         results=[_result_out(r, external) for r in results],
     )
 
@@ -539,6 +657,19 @@ def stats_summary(
         or 0
     )
 
+    # Gestures across the fleet: per-session maxima added up, for the reason in
+    # `_gestures_by_installation`. This is the "how many taps has anyone made" number, and it is the
+    # only tap figure the stored data can honestly produce.
+    per_session_gestures = (
+        select(func.max(AnalysisResult.gesture_count).label("gestures"))
+        .where(*where)
+        .group_by(AnalysisResult.session_id)
+        .subquery()
+    )
+    total_gestures = (
+        db.scalar(select(func.coalesce(func.sum(per_session_gestures.c.gestures), 0))) or 0
+    )
+
     # Ten 0.1-wide buckets. Grouped by score in SQL — the scores are quantized to three decimals,
     # so the number of distinct values is bounded and the individual rows never come back.
     histogram = [0] * 10
@@ -574,6 +705,7 @@ def stats_summary(
         automationRate=(by_class.AUTOMATION / total) if total else 0.0,
         uniqueInstallations=unique_installations,
         uniqueUsers=unique_users,
+        totalGestures=total_gestures,
         scoreHistogram=[
             ScoreBucket(**{"from": i / 10, "to": (i + 1) / 10, "count": histogram[i]})
             for i in range(10)

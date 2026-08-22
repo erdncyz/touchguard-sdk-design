@@ -179,7 +179,7 @@ Konsolda görecek bir şey olsun diye:
 docker compose run --rm api python tools/seed_demo.py --url http://api:8000
 ```
 
-Testler: `docker compose run --rm api pytest -q` → 157 passed.
+Testler: `docker compose run --rm api pytest -q` → 165 passed.
 Bu komut compose veritabanını **boşaltır**; sonrasında `docker compose restart api` yeniden migrate eder.
 
 Durdurmak için `docker compose down` (veri hacmini de silmek için `-v` ekleyin).
@@ -226,8 +226,8 @@ gönderdi" demeyi bırakır. Açmadan önce okuyun:
 - **Backend** (isteğe bağlı): Docker. `TG_ENVIRONMENT=production`, `TG_REQUIRE_HTTPS=true`, gerçek
   bir `TG_PROVISIONING_API_KEYS` verin ve paylaşılan ingest anahtarını kaldırın — production'da
   paylaşılan anahtarla uygulama başlamayı reddeder. Okuma uçları ve `/ui` hiçbir kimlik bilgisi
-  istemez: adrese ulaşan herkes tüm davranış geçmişini okur, dolayısıyla güvendiğiniz bir ağa bağlayın
-  ya da önüne bir proxy koyun.
+  istemez: adrese ulaşan herkes tüm davranış geçmişini okur, bir kullanıcıyı ya da bir cihazı
+  silebilir; dolayısıyla güvendiğiniz bir ağa bağlayın ya da önüne bir proxy koyun.
 
 ## Maliyet
 

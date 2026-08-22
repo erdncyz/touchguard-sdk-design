@@ -4,13 +4,17 @@
   same FastAPI app it reads from, so there is nothing to install and no second thing to deploy.
   See app/routers/ui.py for why the script and styles are separate files (CSP) and why there is no
   login form of any kind: the read endpoints are open, so the URL is the whole entry condition.
+
+  It answers four questions and deliberately no more: how many gestures arrived, how many looked
+  human, how many looked like automation, and from which device. Everything else the API returns is
+  still at /docs — a console that shows every field is one nobody can read at a glance.
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>TouchGuard — operator console</title>
+  <title>TouchGuard</title>
   <link rel="stylesheet" href="/ui/app.css">
 </head>
 <body>
@@ -18,113 +22,37 @@
 <header class="bar">
   <div class="brand">
     <strong>TouchGuard</strong>
-    <span class="muted">operator console</span>
+    <span class="muted">aggregates only — never the sole authority for blocking anyone</span>
   </div>
+  <button type="button" id="refresh" class="ghost">Refresh</button>
 </header>
-
-<p class="notice">
-  Aggregates only — this backend stores no coordinates, no pressure samples and no gesture paths, in
-  any privacy mode. A classification comes from a client that can be patched: read it as
-  <strong>one input</strong> to your own risk decision, never as the sole authority.
-</p>
 
 <div id="error" class="error" hidden></div>
 
 <main>
   <section class="panel">
-    <div class="panel-head">
-      <h2>Fleet</h2>
-      <div class="controls">
-        <label for="since">since</label>
-        <select id="since">
-          <option value="">all time</option>
-          <option value="1">last 24 hours</option>
-          <option value="7">last 7 days</option>
-          <option value="30">last 30 days</option>
-        </select>
-        <button type="button" id="refresh" class="ghost">Refresh</button>
-      </div>
-    </div>
     <div id="stats" class="stats"></div>
-    <h3>Automation score distribution</h3>
-    <div id="histogram" class="histogram"></div>
-    <p class="hint">
-      A fleet of real users makes one broad hump on the left. A second cluster up against 1.0 is the
-      shape a patched client cannot forge convincingly — it needs many installations to agree.
-    </p>
   </section>
 
   <section class="panel">
-    <div class="panel-head">
-      <h2>Users</h2>
-      <div class="controls">
-        <label for="classification">has result</label>
-        <select id="classification">
-          <option value="">any</option>
-          <option value="HUMAN">HUMAN</option>
-          <option value="AUTOMATION">AUTOMATION</option>
-          <option value="UNKNOWN">UNKNOWN</option>
-        </select>
-        <label for="limit">page</label>
-        <select id="limit">
-          <option value="25">25</option>
-          <option value="50" selected>50</option>
-          <option value="200">200</option>
-        </select>
-      </div>
-    </div>
-    <div id="users"></div>
-    <button type="button" id="more" class="ghost" hidden>Load more</button>
-  </section>
-
-  <!--
-    Installations, next to Users and not inside it: a logged-out app keeps reporting with no user id
-    attached, and that traffic can never appear under a user. This panel is the only place it shows.
-  -->
-  <section class="panel">
-    <div class="panel-head">
-      <h2>Installations</h2>
-      <div class="controls">
-        <label for="identity">login state</label>
-        <select id="identity">
-          <option value="any">any</option>
-          <option value="anonymous">logged out only</option>
-          <option value="identified">logged in only</option>
-        </select>
-        <label for="inst-limit">page</label>
-        <select id="inst-limit">
-          <option value="25">25</option>
-          <option value="50" selected>50</option>
-          <option value="200">200</option>
-        </select>
-      </div>
-    </div>
-    <div id="installations"></div>
-    <button type="button" id="more-installations" class="ghost" hidden>Load more</button>
-    <p class="hint">
-      One row per app install, whether or not anyone is logged in. A row marked
-      <strong>logged out</strong> is reporting anonymously — the SDK keeps analysing after
-      <code>clearUser()</code>, and its results stay on this installation instead of being attributed
-      to a person.
-    </p>
+    <h2>Devices</h2>
+    <div id="devices"></div>
+    <p class="hint" id="devices-hint" hidden></p>
   </section>
 
   <section class="panel" id="detail-panel" hidden>
     <div class="panel-head">
-      <h2 id="detail-title">Detail</h2>
-      <div class="controls">
-        <button type="button" id="back" class="ghost" hidden>Back</button>
-        <button type="button" id="close-detail" class="ghost">Close</button>
-      </div>
+      <h2 id="detail-title">Device</h2>
+      <button type="button" id="close-detail" class="ghost">Close</button>
     </div>
     <div id="detail"></div>
   </section>
 </main>
 
 <footer class="muted">
-  Reads, plus one write: erasure (<code>DELETE /v1/users/{id}</code>), on a user's own page, gated
-  behind typing the id. Nothing here configures or decides anything. Full API at
-  <a href="/docs">/docs</a>.
+  Reads, plus two erasures — a device (<code>DELETE /v1/installations/{id}</code>) or a person
+  (<code>DELETE /v1/users/{id}</code>) — each gated behind typing the id out. Nothing here
+  configures or decides anything. Full API at <a href="/docs">/docs</a>.
 </footer>
 
 <script src="/ui/app.js"></script>

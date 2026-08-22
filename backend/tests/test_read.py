@@ -331,3 +331,67 @@ def test_a_detached_installation_can_keep_reporting(api):
 
 def test_deleting_an_unknown_user_is_a_404(api):
     assert api.delete("/v1/users/nobody").status_code == 404
+
+
+def test_deleting_a_device_erases_that_install_and_nothing_else(api, db_session):
+    ids = _seed(api)
+
+    receipt = api.delete(f"/v1/installations/{ids['phone']}")
+    assert receipt.status_code == 200
+    assert receipt.json()["deletedResults"] == 2
+    assert receipt.json()["deletedSessions"] == 1
+
+    assert db_session.get(Installation, ids["phone"]) is None
+    assert api.get(f"/v1/installations/{ids['phone']}").status_code == 404
+
+    # The same person's other device is untouched: this is an erasure by install, not by person.
+    assert db_session.get(Installation, ids["tablet"]) is not None
+    remaining = {r.installation_id for r in db_session.scalars(select(AnalysisResult)).all()}
+    assert remaining == {ids["tablet"], ids["anon"]}
+    # And the user still exists — erasing a device is not a subject-access request.
+    assert api.get("/v1/users/user_a").status_code == 200
+
+
+def test_a_logged_out_device_can_be_erased_at_all(api):
+    """The gap this endpoint closes.
+
+    A logged-out install reports with no user id, so `DELETE /v1/users/{id}` cannot reach it — there
+    is no id to delete by. Before this endpoint the only way to clear one was a database session.
+    """
+    anon = uuid.uuid4()
+    api.post(payload(installation_id=anon, user_id=None))
+
+    assert api.get("/v1/users").json()["items"] == []
+    assert api.delete(f"/v1/installations/{anon}").status_code == 200
+    assert [i["id"] for i in api.get("/v1/installations").json()["items"]] == []
+
+
+def test_erasing_a_device_does_not_re_open_its_enrollment(api, db_session):
+    """Data deletion must not be a way around revocation.
+
+    `installation_keys` has no foreign key to `installations`, so the key survives the erasure and a
+    second enrollment still answers 409. Otherwise anyone who can reach this open port could hand a
+    revoked install a fresh key by deleting its history first.
+    """
+    from app.models import InstallationKey
+
+    install = uuid.uuid4()
+    api.post(payload(installation_id=install, user_id=None))
+    db_session.add(InstallationKey(installation_id=install, secret="a" * 64))
+    db_session.commit()
+
+    receipt = api.delete(f"/v1/installations/{install}")
+    assert receipt.status_code == 200
+    # Stated in the receipt, not left to be inferred from the schema.
+    assert receipt.json()["ingestKeyRetained"] is True
+
+    with open_session() as db:
+        assert db.get(InstallationKey, install) is not None
+
+
+def test_deleting_an_unknown_device_is_a_404(api):
+    assert api.delete(f"/v1/installations/{uuid.uuid4()}").status_code == 404
+
+
+def test_a_non_uuid_device_id_is_a_400_on_delete_too(api):
+    assert api.delete("/v1/installations/not-a-uuid").status_code == 400
