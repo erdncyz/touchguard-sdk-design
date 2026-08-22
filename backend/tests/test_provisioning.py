@@ -4,7 +4,7 @@ The interesting assertions here are not "the endpoint returns 201". They are:
 
 * a minted key actually signs a report, and the *shared* key stops being needed;
 * rotation and revocation are visible to ingest immediately, in the right direction;
-* the three credentials do not substitute for one another in either direction;
+* an ingest key cannot mint keys, in either direction;
 * the endpoint is closed, not open, when it is not configured.
 """
 
@@ -16,10 +16,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.security import HEADER_OPERATOR, HEADER_PROVISIONING
+from app.security import HEADER_PROVISIONING
 
-from .conftest import OPERATOR_KEY, PROVISIONING_KEY, SHARED_KEY, Api, make_settings, payload
-
+from .conftest import (
+    PROVISIONING_KEY,
+    SHARED_KEY,
+    Api,
+    endpoints,
+    make_settings,
+    payload,
+)
 
 # ------------------------------------------------------------------------------------------------
 # Authorization
@@ -46,17 +52,6 @@ def test_closed_when_unconfigured(app_factory) -> None:
     assert "no provisioning credential configured" in response.json()["error"]
 
 
-def test_operator_key_cannot_provision(api: Api) -> None:
-    """A browser holding the console's key must not be able to mint ingest keys."""
-    assert api.issue_key(uuid.uuid4(), key=OPERATOR_KEY).status_code == 401
-
-
-def test_provisioning_key_cannot_read(client: TestClient) -> None:
-    """And the converse: minting keys confers no access to anyone's history."""
-    response = client.get("/v1/stats/summary", headers={HEADER_OPERATOR: PROVISIONING_KEY})
-    assert response.status_code == 401
-
-
 def test_ingest_key_cannot_provision(api: Api) -> None:
     assert api.issue_key(uuid.uuid4(), key=SHARED_KEY).status_code == 401
 
@@ -64,11 +59,10 @@ def test_ingest_key_cannot_provision(api: Api) -> None:
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"provisioning_api_keys": OPERATOR_KEY},
         {"provisioning_api_keys": SHARED_KEY},
         # Also caught when the collision is one of several comma-separated values, not just the whole
         # string — a list is where this mistake actually hides.
-        {"provisioning_api_keys": f"fresh-value,{OPERATOR_KEY}"},
+        {"provisioning_api_keys": f"fresh-value,{SHARED_KEY}"},
     ],
 )
 def test_settings_refuse_a_reused_credential(overrides: dict) -> None:
@@ -79,7 +73,6 @@ def test_settings_refuse_a_reused_credential(overrides: dict) -> None:
 
 def test_settings_accept_distinct_credentials() -> None:
     settings = Settings(
-        operator_api_keys="a,b",
         provisioning_api_keys="c,d",
         dev_shared_ingest_key="e",
         environment="test",
@@ -208,12 +201,16 @@ def test_no_endpoint_returns_an_existing_secret(client: TestClient) -> None:
     Asserted against the live route table rather than by trying URLs, so a future endpoint that
     exposes `installation_keys` fails this test by existing.
     """
-    getters = {
-        route.path
-        for route in client.app.routes
-        if "GET" in getattr(route, "methods", set()) and "/key" in route.path
+    table = endpoints(client.app)
+    # Non-empty first: the point of asserting over the route table is lost if the table is empty,
+    # which is exactly what a `app.routes` walk quietly returns for an included router.
+    assert "/v1/results" in table
+    key_getters = {
+        path
+        for path, methods in table.items()
+        if "GET" in methods and ("/key" in path or "/enroll" in path)
     }
-    assert getters == set()
+    assert key_getters == set()
 
 
 def test_secret_is_not_in_the_installation_read_model(api: Api) -> None:

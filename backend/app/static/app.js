@@ -4,18 +4,16 @@
 // it is, which is also what makes it auditable — an internal tool that reads behavioral history
 // should not arrive as a bundle nobody can diff.
 //
-// Two rules hold throughout:
-//   1. Every node is built with `textContent`, never `innerHTML`. The strings here are operator
-//      ids and device models supplied by a client; treating them as markup would be an injection
-//      hole in the one page that holds the operator credential.
-//   2. The credential lives in `sessionStorage` only. Not `localStorage` (which would outlive the
-//      tab and be readable by any later page on this origin), never in a cookie (which the browser
-//      would then attach to requests this page did not make).
+// One rule holds throughout: every node is built with `textContent`, never `innerHTML`. The strings
+// here are user ids and device models supplied by a client; treating them as markup would be an
+// injection hole in a page that renders behavioral history.
+//
+// There is no credential. The read endpoints this page calls are open to anyone who can reach the
+// address, so the URL is the whole entry condition — see `app/routers/ui.py` for what that means and
+// what it costs.
 
 'use strict';
 
-const HEADER = 'X-TG-Operator-Key';
-const STORAGE_KEY = 'touchguard.operatorKey';
 // The default `automationThreshold` in the SDK: buckets at or above it are drawn in the alarm
 // colour. Presentation only — this page never decides anything.
 const AUTOMATION_THRESHOLD = 0.75;
@@ -23,9 +21,6 @@ const AUTOMATION_THRESHOLD = 0.75;
 const el = (id) => document.getElementById(id);
 
 const dom = {
-  auth: el('auth'),
-  key: el('key'),
-  forget: el('forget'),
   error: el('error'),
   since: el('since'),
   refresh: el('refresh'),
@@ -35,6 +30,10 @@ const dom = {
   limit: el('limit'),
   users: el('users'),
   more: el('more'),
+  identity: el('identity'),
+  instLimit: el('inst-limit'),
+  installations: el('installations'),
+  moreInstallations: el('more-installations'),
   detailPanel: el('detail-panel'),
   detailTitle: el('detail-title'),
   detail: el('detail'),
@@ -42,22 +41,20 @@ const dom = {
   closeDetail: el('close-detail'),
 };
 
-let operatorKey = sessionStorage.getItem(STORAGE_KEY) || '';
 let nextCursor = null;
+let nextInstallationCursor = null;
 
 // ------------------------------------------------------------------------------------------------
 // Transport
 // ------------------------------------------------------------------------------------------------
 
 async function api(path, params) {
-  if (!operatorKey) throw new Error('No operator key. Enter one above.');
-
   const url = new URL(path, window.location.origin);
   for (const [k, v] of Object.entries(params || {})) {
     if (v !== null && v !== undefined && v !== '') url.searchParams.set(k, v);
   }
 
-  const response = await fetch(url, { headers: { [HEADER]: operatorKey }, cache: 'no-store' });
+  const response = await fetch(url, { cache: 'no-store' });
   if (response.ok) return response.json();
 
   let detail = '';
@@ -65,14 +62,6 @@ async function api(path, params) {
     detail = (await response.json()).error || '';
   } catch (_) { /* a proxy error page, not our JSON shape */ }
 
-  if (response.status === 401) {
-    // Drop it rather than keep retrying with a key the server has already refused.
-    setKey('');
-    throw new Error('Operator key rejected. ' + detail);
-  }
-  if (response.status === 503) {
-    throw new Error('Read endpoints are closed: no TG_OPERATOR_API_KEYS is configured on the server.');
-  }
   if (response.status === 403) {
     throw new Error('Refused: the server requires HTTPS (TG_REQUIRE_HTTPS).');
   }
@@ -88,24 +77,14 @@ async function api(path, params) {
  * an extra argument.
  */
 async function eraseUser(externalUserId) {
-  if (!operatorKey) throw new Error('No operator key.');
-
   const url = new URL('/v1/users/' + encodeURIComponent(externalUserId), window.location.origin);
-  const response = await fetch(url, {
-    method: 'DELETE',
-    headers: { [HEADER]: operatorKey },
-    cache: 'no-store',
-  });
+  const response = await fetch(url, { method: 'DELETE', cache: 'no-store' });
 
   if (response.ok) return response.json();
   let detail = '';
   try {
     detail = (await response.json()).error || '';
   } catch (_) { /* not our JSON shape */ }
-  if (response.status === 401) {
-    setKey('');
-    throw new Error('Operator key rejected. ' + detail);
-  }
   if (response.status === 404) throw new Error('No such user — already erased?');
   throw new Error(`Erase failed: ${response.status} ${response.statusText}`
     + (detail ? ' — ' + detail : ''));
@@ -373,6 +352,64 @@ async function loadUsers(append) {
   }
   clear(dom.users);
   dom.users.appendChild(rendered);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Installations
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Who is who, on a row that may have nobody.
+ *
+ * `userId: null` is not missing data — it is an install that reported while logged out, which is the
+ * one thing the Users table structurally cannot show. Saying "logged out" rather than leaving the
+ * cell empty is the difference between "the SDK stopped" and "the SDK is running anonymously".
+ */
+function identityCell(installation) {
+  if (installation.userId) return node('span', null, installation.userId);
+  const badge = node('span', 'badge', 'logged out');
+  badge.title = 'No user id attached. The app is reporting anonymously — after clearUser(), or '
+    + 'before anyone signed in.';
+  return badge;
+}
+
+async function loadInstallations(append) {
+  const page = await api('/v1/installations', {
+    identity: dom.identity.value,
+    since: sinceParam(),
+    limit: dom.instLimit.value,
+    cursor: append ? nextInstallationCursor : '',
+  });
+
+  nextInstallationCursor = page.nextCursor;
+  dom.moreInstallations.hidden = !nextInstallationCursor;
+
+  const rows = page.items.map((i) => [
+    shortId(i.id),
+    identityCell(i),
+    deviceName(i),
+    [i.platform, i.osVersion].filter(Boolean).join(' ') || '\u2014',
+    deviceKind(i),
+    i.counts.HUMAN,
+    i.counts.AUTOMATION,
+    i.counts.UNKNOWN,
+    i.sessionCount,
+    ago(i.lastSeenAt),
+  ]);
+  const headers = [
+    'Installation', 'User', 'Device', 'OS', 'Kind', 'Human', 'Automation', 'Undecided', 'Sessions',
+    'Last activity',
+  ];
+  const rendered = table(headers, rows, (i) => navigate('installation/' + page.items[i].id));
+
+  if (append) {
+    const existing = dom.installations.querySelector('tbody');
+    const incoming = rendered.querySelectorAll('tbody tr');
+    if (existing && incoming.length) incoming.forEach((tr) => existing.appendChild(tr));
+    return;
+  }
+  clear(dom.installations);
+  dom.installations.appendChild(rendered);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -821,30 +858,12 @@ async function renderRoute() {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Credential and wiring
+// Wiring
 // ------------------------------------------------------------------------------------------------
 
-function setKey(value) {
-  operatorKey = value;
-  if (value) sessionStorage.setItem(STORAGE_KEY, value);
-  else sessionStorage.removeItem(STORAGE_KEY);
-  // Never rendered back into the field once stored: a password input still hands its value to
-  // anything that can read the DOM, and the operator does not need to see it again to use it.
-  dom.key.value = '';
-  dom.key.placeholder = value ? 'key stored for this tab' : 'operator key';
-  dom.forget.hidden = !value;
-}
-
 async function reload() {
-  if (!operatorKey) {
-    // The state every operator starts in, so it is a prompt with the cursor already in the field —
-    // not a red box that reads as though something broke.
-    showHint('Enter the operator key, then Connect. It is one of TG_OPERATOR_API_KEYS on the server.');
-    dom.key.focus();
-    return;
-  }
   try {
-    await Promise.all([loadStats(), loadUsers(false)]);
+    await Promise.all([loadStats(), loadUsers(false), loadInstallations(false)]);
     clearError();
   } catch (error) {
     showError(error.message);
@@ -852,32 +871,24 @@ async function reload() {
   await renderRoute();
 }
 
-dom.auth.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const typed = dom.key.value.trim();
-  if (typed) setKey(typed);
-  reload();
-});
-
-dom.forget.addEventListener('click', () => {
-  setKey('');
-  clear(dom.stats);
-  clear(dom.histogram);
-  clear(dom.users);
-  dom.detailPanel.hidden = true;
-  dom.more.hidden = true;
-  showHint('Key forgotten. Enter one to load data again.');
-  dom.key.focus();
-});
-
 dom.refresh.addEventListener('click', () => reload());
 dom.since.addEventListener('change', () => reload());
 dom.classification.addEventListener('change', () => reload());
 dom.limit.addEventListener('change', () => reload());
+dom.identity.addEventListener('change', () => reload());
+dom.instLimit.addEventListener('change', () => reload());
 
 dom.more.addEventListener('click', async () => {
   try {
     await loadUsers(true);
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+dom.moreInstallations.addEventListener('click', async () => {
+  try {
+    await loadInstallations(true);
   } catch (error) {
     showError(error.message);
   }
@@ -892,5 +903,6 @@ dom.closeDetail.addEventListener('click', () => {
 
 window.addEventListener('hashchange', () => renderRoute());
 
-setKey(operatorKey);
+// Nothing to type and nothing to connect: opening the URL is the whole interaction, so the page
+// loads its data immediately.
 reload();

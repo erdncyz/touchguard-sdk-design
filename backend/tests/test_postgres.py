@@ -27,7 +27,7 @@ from app.config import get_settings
 from app.main import create_app
 from app.models import AnalysisResult, RequestNonce
 
-from .conftest import OPERATOR_KEY, SHARED_KEY, Api, balanced_payload, make_settings, payload
+from .conftest import SHARED_KEY, Api, balanced_payload, make_settings, payload
 
 DATABASE_URL = os.environ.get("TG_TEST_DATABASE_URL", "")
 
@@ -42,7 +42,6 @@ def pg_settings():
     return make_settings(
         database_url=DATABASE_URL,
         dev_shared_ingest_key=SHARED_KEY,
-        operator_api_keys=OPERATOR_KEY,
     )
 
 

@@ -3,7 +3,7 @@
   The TouchGuard operator console. One page, no build step, no dependencies: it is served by the
   same FastAPI app it reads from, so there is nothing to install and no second thing to deploy.
   See app/routers/ui.py for why the script and styles are separate files (CSP) and why there is no
-  login form (the operator key is the credential, held in sessionStorage).
+  login form of any kind: the read endpoints are open, so the URL is the whole entry condition.
 -->
 <html lang="en">
 <head>
@@ -20,12 +20,6 @@
     <strong>TouchGuard</strong>
     <span class="muted">operator console</span>
   </div>
-  <form class="auth" id="auth" autocomplete="off">
-    <label class="sr" for="key">Operator key</label>
-    <input id="key" type="password" placeholder="operator key" spellcheck="false">
-    <button type="submit">Connect</button>
-    <button type="button" id="forget" class="ghost" hidden>Forget key</button>
-  </form>
 </header>
 
 <p class="notice">
@@ -81,6 +75,38 @@
     </div>
     <div id="users"></div>
     <button type="button" id="more" class="ghost" hidden>Load more</button>
+  </section>
+
+  <!--
+    Installations, next to Users and not inside it: a logged-out app keeps reporting with no user id
+    attached, and that traffic can never appear under a user. This panel is the only place it shows.
+  -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Installations</h2>
+      <div class="controls">
+        <label for="identity">login state</label>
+        <select id="identity">
+          <option value="any">any</option>
+          <option value="anonymous">logged out only</option>
+          <option value="identified">logged in only</option>
+        </select>
+        <label for="inst-limit">page</label>
+        <select id="inst-limit">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="200">200</option>
+        </select>
+      </div>
+    </div>
+    <div id="installations"></div>
+    <button type="button" id="more-installations" class="ghost" hidden>Load more</button>
+    <p class="hint">
+      One row per app install, whether or not anyone is logged in. A row marked
+      <strong>logged out</strong> is reporting anonymously — the SDK keeps analysing after
+      <code>clearUser()</code>, and its results stay on this installation instead of being attributed
+      to a person.
+    </p>
   </section>
 
   <section class="panel" id="detail-panel" hidden>

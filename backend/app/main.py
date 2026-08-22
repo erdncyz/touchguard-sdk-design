@@ -1,8 +1,8 @@
 """The ASGI application.
 
 An app *factory* rather than a module-level singleton, because the test suite builds several apps
-with different settings in one process (HTTPS on and off, rate limits at 1/minute, no operator key
-configured) and a singleton would make those tests share state.
+with different settings in one process (HTTPS on and off, rate limits at 1/minute, no provisioning
+key configured) and a singleton would make those tests share state.
 
 Three pieces of per-app state live on `app.state`:
 
@@ -31,7 +31,7 @@ from .config import Settings, get_settings
 from .db import get_sessionmaker, init_engine
 from .ratelimit import RateLimiter
 from .retention import purge
-from .routers import health, ingest, provision, read, ui
+from .routers import enroll, health, ingest, provision, read, ui
 
 log = logging.getLogger("touchguard")
 
@@ -86,12 +86,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Before `read`, which owns `GET /installations/{id}`: the paths do not collide, but keeping the
     # narrower `/key` routes registered first means a future change to either cannot shadow the other.
     app.include_router(provision.router, prefix=API_PREFIX)
+    # Registered whatever the setting says, so a disabled deployment answers 503 rather than 404:
+    # "turned off here" and "this build does not have it" are different problems to debug.
+    app.include_router(enroll.router, prefix=API_PREFIX)
     app.include_router(read.router, prefix=API_PREFIX)
-    if settings.operator_ui_enabled:
-        # Static files only, and no prefix: the console is a client of `/v1`, not part of the API.
-        # It carries no privilege of its own — every request it makes needs the operator key the
-        # browser holds, so mounting it grants nothing that the read endpoints did not already.
-        app.include_router(ui.router)
+    # Static files only, and no prefix: the console is a client of `/v1`, not part of the API. It
+    # carries no privilege of its own and mounting it grants nothing the read endpoints did not
+    # already — those are open, which is what makes the URL sufficient (see `routers/read.py`).
+    app.include_router(ui.router)
     return app
 
 
@@ -125,8 +127,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Refused at request time too, but failing at boot is better than failing per request:
         # a misconfiguration that looks like it works is worse than one that will not start.
         raise RuntimeError("TG_DEV_SHARED_INGEST_KEY must not be set in production")
-    if not settings.operator_keys:
-        log.warning("no TG_OPERATOR_API_KEYS configured — read endpoints will answer 503")
+    # Said once, at boot, because it is the one thing about this deployment that is not visible from
+    # a request: the read endpoints and `/ui` answer anyone who can reach the port.
+    log.warning(
+        "read endpoints and the console at /ui are unauthenticated — whoever can reach this "
+        "address can read all behavioral history and erase users; bind it to a trusted network"
+    )
     if not settings.provisioning_keys:
         # A warning rather than a failure: `python -m app.cli issue-key` is still a complete way to
         # provision, and a deployment that has already distributed its keys needs no endpoint. It is
@@ -134,6 +140,17 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.warning(
             "no TG_PROVISIONING_API_KEYS configured — key provisioning endpoints will answer 503; "
             "installations can only be provisioned with `python -m app.cli issue-key`"
+        )
+
+    if settings.self_enrollment_enabled:
+        # Logged at every boot, including production, because it is the one setting that changes who
+        # an ingest signature proves anything about — and it is invisible from the outside until
+        # someone notices installations nobody shipped.
+        log.warning(
+            "TG_SELF_ENROLLMENT_ENABLED is on — POST /v1/installations/{id}/enroll mints a key for "
+            "any caller that can reach it, once per installation id, capped by the per-IP rate "
+            "limit. Reports are still signed and revocable per installation, but a signature no "
+            "longer proves the sender was issued its key by you"
         )
 
     tasks = [asyncio.create_task(_evict_rate_limit_buckets(app))]

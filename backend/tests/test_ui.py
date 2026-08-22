@@ -1,10 +1,10 @@
 """The operator console.
 
 What is worth testing about a static page is not that it renders — a browser does that — but the
-things that would quietly stop being true: that it is *not* served in production by default, that it
-carries no privilege of its own, that no credential is baked into it, and that the endpoints it
-fetches still exist. The last one is the real regression risk: renaming a read endpoint would leave
-a page that loads and then shows nothing, which no other test in this suite would catch.
+things that would quietly stop being true: that it asks for no credential and holds none, that it
+can still issue exactly one write, and that the endpoints it fetches still exist. The last one is
+the real regression risk: renaming a read endpoint would leave a page that loads and then shows
+nothing, which no other test in this suite would catch.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import pytest
 
 from app.routers.ui import STATIC_DIR
 
-from .conftest import OPERATOR_KEY, make_settings
+from .conftest import make_settings
 
 ASSETS = ["/ui", "/ui/app.css", "/ui/app.js"]
 
@@ -25,8 +25,8 @@ def js() -> str:
     """The console's script with its comments stripped.
 
     Stripped because the comments *name* the things these tests forbid — they explain why there is
-    no `innerHTML` and no `localStorage` — and a scan that cannot tell an explanation from a call
-    site would force the reasons to be deleted to keep the tests green. There are no `//` sequences
+    no `innerHTML` and no credential — and a scan that cannot tell an explanation from a call site
+    would force the reasons to be deleted to keep the tests green. There are no `//` sequences
     inside string literals in that file, so removing line comments is safe here.
     """
     source = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
@@ -38,7 +38,7 @@ def js() -> str:
 # ------------------------------------------------------------------------------------------------
 
 
-def test_the_console_is_served_outside_production(client):
+def test_the_console_is_served(client):
     response = client.get("/ui")
 
     assert response.status_code == 200
@@ -51,23 +51,13 @@ def test_every_asset_the_page_references_is_served(client, path: str):
     assert client.get(path).status_code == 200
 
 
-def test_the_console_is_absent_in_production_by_default(app_factory):
-    # Same posture as /docs: a browser page onto behavioral history is not something a deployment
-    # should acquire by default.
+def test_the_console_is_served_in_production_too(app_factory):
+    """No environment gate, because there is no longer anything for one to protect: the read
+    endpoints are open everywhere, so withholding the page would hide a view, not an access."""
     production = app_factory(make_settings(environment="production", dev_shared_ingest_key=""))
 
     for path in ASSETS:
-        assert production.get(path).status_code == 404
-
-
-def test_production_can_opt_in_explicitly(app_factory):
-    production = app_factory(
-        make_settings(
-            environment="production", dev_shared_ingest_key="", operator_ui_in_production=True
-        )
-    )
-
-    assert production.get("/ui").status_code == 200
+        assert production.get(path).status_code == 200
 
 
 def test_the_console_is_not_in_the_openapi_schema(client):
@@ -82,22 +72,29 @@ def test_the_console_is_not_in_the_openapi_schema(client):
 # ------------------------------------------------------------------------------------------------
 
 
-def test_serving_the_page_grants_no_read_access(client):
-    """The page is public; the data behind it is not.
+def test_the_page_asks_for_no_credential(client):
+    """Opening the URL is the whole interaction, so there is nothing to type and nothing to store.
 
-    Mounting the console must not become a way around the operator credential. Fetching the page
-    needs nothing, and the very next request the page makes still needs the key.
+    A key field reappearing here would mean the console had grown a credential the deployment does
+    not have — see `app/routers/ui.py` for why it has none.
     """
+    page = client.get("/ui").text
+    assert "password" not in page
+    assert "operator key" not in page.lower()
+
+    script = client.get("/ui/app.js").text
+    assert "X-TG-Operator-Key" not in script
+    assert "sessionStorage" not in script
+    assert "localStorage" not in script
+    assert "document.cookie" not in script
+
+
+def test_the_page_it_serves_can_actually_read(client):
+    """The other half: with no credential in the page, the endpoints behind it must be open, or the
+    console would render an error box on every load."""
     assert client.get("/ui").status_code == 200
-    assert client.get("/v1/stats/summary").status_code == 401
-    assert client.get("/v1/users").status_code == 401
-
-
-def test_no_credential_is_baked_into_any_asset(client):
-    for path in ASSETS:
-        body = client.get(path).text
-        assert OPERATOR_KEY not in body
-        assert "dev-operator-key" not in body
+    assert client.get("/v1/stats/summary").status_code == 200
+    assert client.get("/v1/users").status_code == 200
 
 
 def test_erasure_is_the_only_write_the_console_can_issue(js: str):
@@ -129,10 +126,10 @@ def test_erasure_is_gated_behind_typing_the_id(js: str):
     assert "button.disabled = true" in js
 
 
-def test_the_console_cannot_erase_without_the_operator_key(client):
-    # The button is a client-side gate; this is the one that actually holds. Serving the page grants
-    # no more right to erase than it grants to read.
-    assert client.delete("/v1/users/whoever").status_code == 401
+def test_erasure_of_an_unknown_user_is_404_not_a_silent_success(client):
+    # There is no credential in front of this, so the only thing standing between a mis-click and an
+    # erasure is the typed-id gate above; what the server still owes is an honest answer.
+    assert client.delete("/v1/users/whoever").status_code == 404
 
 
 def test_the_detail_view_says_what_unknown_and_emulator_mean(js: str):
@@ -166,17 +163,11 @@ def test_confidence_is_never_coloured_as_risk(js: str):
 
 
 def test_the_console_builds_nodes_without_innerhtml(js: str):
-    # Operator ids and device models are client-supplied strings. Rendering them as markup in the
-    # one page holding the operator key would be the worst place in the project for an XSS hole.
+    # User ids and device models are client-supplied strings. Rendering them as markup in a page
+    # that displays behavioral history would be the worst place in the project for an XSS hole.
     assert "innerHTML" not in js
     assert "outerHTML" not in js
     assert "insertAdjacentHTML" not in js
-
-
-def test_the_credential_is_not_persisted_beyond_the_tab(js: str):
-    assert "sessionStorage" in js
-    assert "localStorage" not in js
-    assert "document.cookie" not in js
 
 
 def test_the_assets_carry_a_content_security_policy(client):
@@ -265,6 +256,33 @@ def test_the_console_renders_a_seeded_user_end_to_end(api):
             "receivedAt", "clockSkewSeconds"} <= set(result)
     # The console reads `signal.availability` and `signal.value` for each of the five signals.
     assert {"value", "availability"} <= set(result["signals"]["timing"])
+
+
+def test_the_console_can_see_a_logged_out_install(api, js: str):
+    """The complaint this panel answers: "data arrives while logged in, stops after logout".
+
+    It never stopped — a logged-out report carries no user id, so it could not appear in the only
+    list the console had. The Installations panel is where it shows, so the panel's fetch, its
+    filter, and every field it reads by name are asserted here.
+    """
+    from .conftest import balanced_payload
+
+    body = balanced_payload(user_id=None)
+    assert api.post(body).status_code == 202
+
+    # The user list is empty — correctly so, and that emptiness is what looked like a stop.
+    assert api.get("/v1/users").json()["items"] == []
+
+    page = api.get("/v1/installations", params={"identity": "anonymous"}).json()
+    assert {"items", "nextCursor"} <= set(page)
+    row = next(i for i in page["items"] if i["id"] == body["installationId"])
+    assert row["userId"] is None
+    assert {"counts", "resultCount", "sessionCount", "manufacturer", "model", "platform",
+            "osVersion", "isEmulator", "lastSeenAt"} <= set(row)
+    assert row["resultCount"] >= 1
+
+    assert "'/v1/installations'" in js
+    assert "identity: dom.identity.value" in js
 
 
 def test_the_erasure_receipt_carries_the_fields_the_console_reports(api):

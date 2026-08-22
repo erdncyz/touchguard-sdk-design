@@ -24,7 +24,8 @@ or one file.
 
 | Claim | Enforced by | How it was verified |
 |---|---|---|
-| Exactly one value is persisted: the installation id (§80) | nothing else has a writer | Android: `AndroidKeyValueStore` is the only `SharedPreferences`/file writer in the module. iOS: `InstallationStore` is the only `SecItem*` caller |
+| Exactly one value is persisted by the SDK: the installation id (§80) | nothing else has a writer | Android: `AndroidKeyValueStore` is the only `SharedPreferences`/file writer in `:touchguard`. iOS: `InstallationStore` is the only `SecItem*` caller in `TouchGuard` |
+| An app that opts into a transport persists one more thing: its own ingest key | `EncryptedPrefsIngestKeyStore` / `KeychainIngestKeyProvider`, in their own item, keyed by installation id | stated rather than glossed, because it is a *credential* at rest and the row above would otherwise read as covering it. Android degrades to memory, never to plaintext, when the keystore is unavailable — the opposite of the identity store's fallback, and for the obvious reason. `IngestKeyProviderTest` covers the lifecycle; neither store is reachable from `:touchguard` |
 | Android storage is encrypted | `EncryptedSharedPreferences`, `MasterKey` AES256-GCM, keys AES256-SIV | `InstallationStore.kt`. A keystore failure degrades to a no-backup file and reports `encrypted = false` rather than crashing the host |
 | iOS storage is device-bound | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, `kSecAttrSynchronizable: false`, no sharing group | `InstallationStore.swift`; readable in the background after first unlock, never migrated by a backup restore, never in iCloud Keychain |
 | Neither store leaks past uninstall | app-scoped storage on both platforms | uninstall changes identity, which is the intended property (§8) — an identifier surviving uninstall is the tracking this project refuses to do |
@@ -37,6 +38,7 @@ or one file.
 | No coordinate, pressure, timestamp series or path can be transmitted, in any privacy mode (§76–§79) | `TelemetryPayload` has no field that can express them | the type on both platforms; `telemetry.schema.json` sets `additionalProperties: false`, so a server rejects one even if a future edit added it |
 | Behavioral aggregates are opt-in | `signals` and `gestureTypeCounts` are populated only in `BALANCED` | `PrivacyModeTest` asserts they are null under `STRICT` |
 | No endpoint or credential ships in the SDK (§95) | `TelemetryTransport` has no default implementation | there is no HTTP client in either SDK and no URL constant; the host injects its own authenticated transport. Verified by the secret scan below finding nothing |
+| The optional transports add no endpoint and no credential either | both take a base URL and an `IngestKeyProvider` as arguments | `TouchGuardTransport` (SPM product) and `touchguard-transport` (AAR) are separate artifacts an app opts into; neither names a server, and the key arrives from a runtime fetch. `SelfEnrollmentTest` and `HTTPTelemetryTransportTests` both assert the key is never transmitted, only used to sign |
 | Reporting is off unless asked for | `enableRemoteReporting = false` | `TouchGuardConfig` on both platforms |
 | No hardcoded secret anywhere in the tree | — | `grep -rniE "(secret\|api_key\|password\|token)\s*[:=]\s*\"[^\"]{8,}"` over all Kotlin, Swift, Python, YAML and TOML → no hits outside tests and the dev compose file |
 
@@ -44,11 +46,11 @@ or one file.
 
 | Claim | Enforced by | How it was verified |
 |---|---|---|
-| HMAC comparison is timing-safe (§94) | `hmac.compare_digest` for both the ingest signature and the operator key | `app/security.py:142`, `:199` |
+| HMAC comparison is timing-safe (§94) | `hmac.compare_digest` for the ingest signature and the provisioning key | `app/security.py` |
 | HTTPS required by default | `_require_https` middleware; `require_https = True` | `app/main.py:158`. `X-Forwarded-Proto` is honoured only when `trust_forwarded_proto` is set, with the reason (it is client-spoofable) written at the call site. `/healthz` and `/readyz` are exempt so a load balancer can probe over plain HTTP |
 | Replay is refused | timestamp window + nonce uniqueness enforced by a DB unique constraint | a validator rejects a configuration where `nonce_ttl_seconds <= replay_window_seconds`, which would be a replay hole; tested |
 | Rate limits per installation *and* per IP | token buckets, evicted by a background task | `rate_limit_per_installation_per_minute = 60`, `rate_limit_per_ip_per_minute = 600` |
-| Read access uses a different credential from ingest | `operator_api_keys` is separate | an extracted client key cannot read anyone's history. With no operator key configured the read endpoints answer 503 rather than opening up |
+| Read access takes **no** credential | nothing guards the read router | **This is the deployment's largest deliberate exposure, not an oversight:** whoever can reach the address reads every user's behavioral history and can erase users, so that `/ui` works from a URL alone. `test_reads_take_no_credential` and `test_erasure_takes_no_credential_either` state it; the mitigation is the network, not the app (bind the port, or front it with a proxy) |
 | A fleet-wide shared ingest key cannot reach production | refused at boot **and** per request | `main.py:104` raises at startup if `TG_DEV_SHARED_INGEST_KEY` is set while `environment == "production"`; `security.py:86` returns 401 as well. `environment` defaults to `production`, so relaxing it is explicit |
 | Interactive docs are closed in production | `docs_url`/`openapi_url` set to `None` when `is_production` | `main.py:62` |
 | Bodies are bounded | `max_body_bytes = 16 KiB` | a telemetry envelope is ~1 KB |
@@ -58,21 +60,21 @@ or one file.
 
 ## The operator console (`/ui`)
 
-A browser page that reads behavioral history is worth its own row set: it is the one surface where a
-credential meets client-supplied strings.
+A browser page that reads behavioral history is worth its own row set. It asks for no credential —
+that is the point, and the exposure is stated in the read-access row above; what these rows cover is
+everything that still has to hold once the door is open.
 
 | Claim | Enforced by | How it was verified |
 |---|---|---|
-| Serving the page grants no read access | the console is static files; every fetch it makes carries the operator key | `test_serving_the_page_grants_no_read_access`: `/ui` is 200 without a credential and `/v1/users` is 401 in the same test |
-| No credential is baked into the page | nothing in `routers/ui.py` reads `operator_api_keys` | `test_no_credential_is_baked_into_any_asset` scans all three assets for the configured key |
-| The key does not outlive the tab | `sessionStorage`, never `localStorage`, never a cookie | `test_the_credential_is_not_persisted_beyond_the_tab`. A cookie would be attached by the browser to requests the page did not make |
+| The page asks for no credential and holds none | no input, no `sessionStorage`, no `localStorage`, no cookie, and no `X-TG-Operator-Key` anywhere in the script | `test_the_page_asks_for_no_credential` scans the page and the script for all of them; `test_the_page_it_serves_can_actually_read` is the other half — the endpoints behind it answer 200 without one |
 | The console can issue exactly one write | `DELETE /v1/users/{id}` and nothing else | `test_erasure_is_the_only_write_the_console_can_issue`: the script's only `method:` is `DELETE`, and `POST`/`PUT`/`PATCH`/`/v1/results` appear nowhere. The assertion is an equality, so a second button fails the test while it is still one button |
-| Erasure cannot be triggered by reflex | the button stays disabled until the operator types the `externalUserId` out | `test_erasure_is_gated_behind_typing_the_id`: no `confirm(`, an exact comparison against the id, and a button that starts disabled. Driven end to end against the live backend through a DOM shim: wrong id keeps it inert, a wrong-id submit is a no-op |
-| Erasure needs the operator key, not the page | authorization is server-side, as for every read | `test_the_console_cannot_erase_without_the_operator_key`: `DELETE /v1/users/{id}` is 401 without it. The typed-id gate is friction, not the control |
+| Erasure cannot be triggered by reflex | the button stays disabled until the `externalUserId` is typed out — with no credential in front of the endpoint, this gate is the whole client-side protection | `test_erasure_is_gated_behind_typing_the_id`: no `confirm(`, an exact comparison against the id, and a button that starts disabled. Driven end to end against the live backend through a DOM shim: wrong id keeps it inert, a wrong-id submit is a no-op |
+| An erasure of an unknown user is not a silent success | server-side 404 | `test_erasure_of_an_unknown_user_is_404_not_a_silent_success`. Nothing else stands in front of `DELETE /v1/users/{id}` — see the read-access row |
+| Logged-out traffic is visible, not silently dropped | a second list, `GET /v1/installations`, with an `identity=anonymous` filter | `test_the_console_can_see_a_logged_out_install` posts a report with no user id, asserts `/v1/users` is empty (which is what looked like reporting having stopped) and that the installation row is there with `userId: null` and its counts. Rendered end to end against the live backend through a DOM shim. `test_a_users_erasure_leaves_their_device_listed_anonymously` covers the same blind spot with a worse cause |
 | The presentation cannot turn context into an accusation | `UNKNOWN` and `isEmulator` are explained in place, and neither borrows the alarm colour | `test_the_detail_view_says_what_unknown_and_emulator_mean`: the page states that `UNKNOWN` means undecided and that an emulator "is never automation by itself", and the emulator badge cannot use the AUTOMATION class. A red `EMULATOR` badge in a security console is read as a verdict in about a second (§50) |
 | Confidence is not drawn as risk | `meter()` paints red only when the caller opts in | `test_confidence_is_never_coloured_as_risk`: the opt-in appears on both automation-score columns and on neither confidence column. `confidence 0.95` is reassuring, and colouring it like a finding would say the opposite |
 | Client-supplied strings cannot execute | every node is built with `textContent` | `test_the_console_builds_nodes_without_innerhtml`, plus a CSP with `script-src 'self'` and no `unsafe-inline` — which is why the script and styles are separate files rather than inline |
-| Not exposed in production by default | mounted only when `operator_ui_enabled` | `test_the_console_is_absent_in_production_by_default` (all three assets 404) and `test_production_can_opt_in_explicitly` |
+| Served in every environment | no flag gates the mount | `test_the_console_is_served_in_production_too`. With no credential to withhold, withholding the page would hide a view rather than an access; what matters is who can reach the port |
 | History is not left in the browser cache | `Cache-Control: no-store` from the app's own middleware | `test_the_page_is_not_cached_to_disk` |
 | It cannot display raw touch data | there is none in the schema to display | `test_the_console_shows_no_raw_touch_data_because_none_exists` checks both the script and an actual `BALANCED` response |
 | A renamed read endpoint fails loudly | — | `test_every_endpoint_the_console_fetches_is_a_real_route` extracts the `/v1/...` literals from the script and checks each against the published schema. A 404 inside a `fetch` is a blank column nobody notices |
@@ -137,9 +139,9 @@ defect was invisible until the first fix demanded a test for an error path.
 
 ```
 shared:   19 vectors valid, false-positive gate holds
-android:  74 tests (34 engine + 40 platform), 0 failures
-ios:      126 tests, 0 failures; iOS Simulator build succeeds
-backend:  141 tests, 0 failures, on SQLite and on real PostgreSQL 16
+android:  133 tests (34 engine + 40 platform + 59 transport), 0 failures
+ios:      129 tests (1 skipped: the opt-in envelope export), 0 failures; iOS Simulator build succeeds
+backend:  157 tests, 0 failures, on SQLite and on real PostgreSQL 16
 ```
 
 ## Known limitations, stated rather than hidden
@@ -152,6 +154,20 @@ backend:  141 tests, 0 failures, on SQLite and on real PostgreSQL 16
   `installation_keys` as credential material: restricted role, encryption at rest, rotate by
   overwriting. Per-installation scoping is what bounds the damage — one leaked key forges one
   installation, not the fleet.
+- **Self-enrollment does not authenticate the client, and is off by default.**
+  `TG_SELF_ENROLLMENT_ENABLED=true` opens `POST /v1/installations/{id}/enroll`, which mints one key
+  per installation id with no credential — the only way an integration whose whole configuration is a
+  base URL can hold a per-installation key at all. An open endpoint cannot distinguish the real app
+  from anyone who can reach the address, so on such a deployment an ingest signature proves the body
+  was not tampered with or replayed and identifies which installation sent it, but not that the sender
+  was issued its key by the operator. Bounded rather than unbounded: once per installation (a second
+  attempt is `409`, so revocation still stops a client), per-IP rate limited, never a read-back of an
+  existing key, and logged at every boot. `tests/test_self_enrollment.py` holds each of those
+  properties, including that an enrolled key cannot sign another installation's report and that a
+  revoked or provisioned installation cannot be taken over. Deployments with a backend of their own
+  should use `TG_PROVISIONING_API_KEYS` instead; the two are alternatives, not layers. Both client
+  transports can use it — `SelfEnrollment` on Android, a fetch closure on iOS — and both latch
+  themselves off after a `409` or a `503` rather than re-asking once per report interval.
 - **The unencrypted fallback is still unencrypted.** It is now unbackupable, which is the property
   that mattered; the value it holds is a random UUID that describes neither the device nor the
   person, so degrading to plaintext degrades no secret.

@@ -254,6 +254,11 @@ are theatre.
   the distribution; the client cannot forge a plausible one over time.
 - No secret is embedded in the SDK. Client secrets are assumed extractable, so the signing key is
   provisioned by the host app's own authenticated backend session — not shipped in the artifact.
+- A deployment that instead lets an app enrol itself (`TG_SELF_ENROLLMENT_ENABLED`) keeps the key out
+  of the artifact but gives up on authenticating the client: a forger can enrol invented installation
+  ids, rate limited, and the mitigations that still bite are the four above plus per-installation
+  revocation. Choose it only where there is no backend to vouch for an install — the trade is spelled
+  out in [`backend.md`](backend.md#self-enrollment-when-the-base-url-has-to-be-enough).
 
 ---
 

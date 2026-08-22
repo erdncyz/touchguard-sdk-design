@@ -117,6 +117,31 @@ TouchGuard.setTransport(object : TelemetryTransport {
 TouchGuard.shared.setTransport(myTransport)
 ```
 
+İki platformda da isteğe bağlı bir referans uygulaması var; imzalama, kısıtlama, anahtarın şifreli
+saklanması ve 401 sonrası anahtar yenileme her entegrasyonda yeniden yazılmasın diye. Her ikisi de
+ayrı bir artifact: alsanız da adres sizin belirlediğiniz adres, kimlik bilgisi de sizin backend'inizden
+gelmeye devam eder:
+
+```kotlin
+// implementation("com.touchguard:touchguard-transport:1.0.0")
+import com.touchguard.transport.*
+
+val keys = CachingIngestKeyProvider(this) { installationId ->
+    myApi.provisionTouchGuardKey(installationId)                          // sizin oturumunuz, sizin sunucunuz
+}
+TouchGuard.setTransport(
+    HttpTelemetryTransport(
+        HttpTelemetryTransport.Configuration(baseUrl = "https://tg.example.com"),
+        keyProvider = keys,
+    ),
+)
+```
+
+Soracak bir backend'iniz yoksa o lambda anahtarı doğrudan toplayıcıdan da alabilir —
+`SelfEnrollment.fetch(baseUrl)` tam olarak bunu yapar; o zaman uygulama hiçbir kimlik bilgisi taşımaz.
+Neyi feda ettiğini [§4](#uygulama-ingest-anahtarını-nasıl-alır) anlatıyor. Transport artifact'ini
+almayan bir entegrasyonun içinde ne HTTP istemcisi ne de bir adres bulunur.
+
 Yalnızca toplu skorlar iletilebilir. Koordinatlar, basınç ve jest yolları hiçbir modda cihazdan
 çıkmaz ve diske yazılmaz.
 
@@ -128,7 +153,7 @@ docker compose up -d api                 # Postgres'i başlatır, migrate eder, 
 
 curl localhost:8000/healthz              # {"status":"ok"}
 open localhost:8000/docs                 # etkileşimli API (yalnızca production dışı)
-open localhost:8000/ui                   # operatör konsolu — anahtar: dev-operator-key
+open localhost:8000/ui                   # operatör konsolu — anahtar yok, URL yeterli
 ```
 
 ### Uygulamanın hangi adresi göstermesi gerekir
@@ -154,7 +179,7 @@ Konsolda görecek bir şey olsun diye:
 docker compose run --rm api python tools/seed_demo.py --url http://api:8000
 ```
 
-Testler: `docker compose run --rm api pytest -q` → 119 passed.
+Testler: `docker compose run --rm api pytest -q` → 157 passed.
 Bu komut compose veritabanını **boşaltır**; sonrasında `docker compose restart api` yeniden migrate eder.
 
 Durdurmak için `docker compose down` (veri hacmini de silmek için `-v` ekleyin).
@@ -177,6 +202,21 @@ imzalar. Rotasyon anında olur ve geçiş süresi yoktur; bu yüzden bu çağrı
 kurulumun anahtarı yokken ya da ingest 401 döndüğünde yapın. Aynı yola `DELETE` iptal eder.
 CLI'dan aynı işi `python -m app.cli issue-key <uuid>` yapar.
 
+**Bunu yapacak bir backend'iniz yoksa**, `TG_SELF_ENROLLMENT_ENABLED=true` verin (compose zaten
+veriyor); uygulama kendi anahtarını doğrudan toplayıcıdan alır, böylece istemci tarafındaki tüm
+yapılandırma tek bir URL olur:
+
+```bash
+curl -X POST localhost:8000/v1/installations/<installation-uuid>/enroll   # kimlik bilgisi yok
+# → 201 {"installationId":"…","secret":"…","issuedAt":"…"}   ·   sonraki her denemede 409
+```
+
+Kurulum başına yalnızca bir kez, ki bir anahtarı iptal etmek o istemciyi gerçekten durdurabilsin.
+Bedeli açık: kimlik doğrulaması olmayan bir uç nokta sizin uygulamanızı o adrese erişebilen herhangi
+biriyle ayırt edemez, dolayısıyla imza artık "bu raporu anahtarını bizim verdiğimiz bir istemci
+gönderdi" demeyi bırakır. Açmadan önce okuyun:
+[`docs/backend.md`](docs/backend.md#self-enrollment-when-the-base-url-has-to-be-enough).
+
 İmza şeması, uç noktalar, veri modeli ve saklama süresi: [`docs/backend.md`](docs/backend.md).
 
 ## Gereksinimler
@@ -184,8 +224,10 @@ CLI'dan aynı işi `python -m app.cli issue-key <uuid>` yapar.
 - **Android**: minSdk 24, compileSdk 36, JVM 17. Sıfır izin.
 - **iOS**: 14+, SPM, Swift 6. Yalnızca genel UIKit API'si.
 - **Backend** (isteğe bağlı): Docker. `TG_ENVIRONMENT=production`, `TG_REQUIRE_HTTPS=true`, gerçek
-  birer `TG_OPERATOR_API_KEYS` ve `TG_PROVISIONING_API_KEYS` verin ve paylaşılan ingest anahtarını
-  kaldırın — production'da paylaşılan anahtarla uygulama başlamayı reddeder.
+  bir `TG_PROVISIONING_API_KEYS` verin ve paylaşılan ingest anahtarını kaldırın — production'da
+  paylaşılan anahtarla uygulama başlamayı reddeder. Okuma uçları ve `/ui` hiçbir kimlik bilgisi
+  istemez: adrese ulaşan herkes tüm davranış geçmişini okur, dolayısıyla güvendiğiniz bir ağa bağlayın
+  ya da önüne bir proxy koyun.
 
 ## Maliyet
 

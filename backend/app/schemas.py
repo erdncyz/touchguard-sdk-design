@@ -213,7 +213,7 @@ class IngestAccepted(BaseModel):
 
 
 class IngestKeyIssued(BaseModel):
-    """The only response that ever contains a secret.
+    """One of the two responses that ever contain a secret (the other is ``IngestKeyEnrolled``).
 
     `secret` is shown once per issue. The row stores it — HMAC verification needs the key itself, so
     it cannot be a one-way hash — but no read endpoint returns it, and the integrator's backend is
@@ -225,6 +225,19 @@ class IngestKeyIssued(BaseModel):
     issuedAt: Utc
     #: True when this replaced an existing key, which stopped working the moment this was issued.
     rotated: bool
+
+
+class IngestKeyEnrolled(BaseModel):
+    """What a self-enrolling installation gets back — deliberately not ``IngestKeyIssued``.
+
+    No `rotated` field, because self-enrollment never rotates: it refuses an installation that
+    already has a key rather than replacing it (see `routers/enroll.py`). A field that could only
+    ever be `false` would invite a caller to handle a case that cannot happen.
+    """
+
+    installationId: uuid.UUID
+    secret: str
+    issuedAt: Utc
 
 
 class IngestKeyRevoked(BaseModel):
@@ -303,6 +316,19 @@ class InstallationOut(BaseModel):
     lastSeenAt: Utc
 
 
+class InstallationSummary(InstallationOut):
+    """One row of the installation list: the device, plus how it has behaved.
+
+    Flat rather than nested (`InstallationOut` fields alongside the counts) because this is a table
+    row, and `userId` being `null` here is the whole point of the list: it is how logged-out traffic
+    becomes visible at all. A user list cannot show it — there is no user to list it under.
+    """
+
+    counts: ClassificationCounts
+    resultCount: int
+    sessionCount: int
+
+
 class InstallationDetail(BaseModel):
     installation: InstallationOut
     counts: ClassificationCounts
@@ -339,6 +365,10 @@ class Page(BaseModel):
 
 class UserPage(Page):
     items: list[UserOut]
+
+
+class InstallationPage(Page):
+    items: list[InstallationSummary]
 
 
 class ScoreBucket(BaseModel):

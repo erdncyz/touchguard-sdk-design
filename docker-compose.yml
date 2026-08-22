@@ -42,11 +42,16 @@ services:
       # not be relaxed in a real deployment.
       TG_ENVIRONMENT: development
       TG_REQUIRE_HTTPS: "false"
-      TG_OPERATOR_API_KEYS: dev-operator-key
-      # Three distinct values on purpose, and the app refuses to boot if two of them match: ingest
-      # writes one installation, operator reads everyone's history, provisioning mints ingest keys.
+      # Two distinct values on purpose, and the app refuses to boot if they match: ingest writes one
+      # installation's telemetry, provisioning mints ingest keys for any installation. Reads need no
+      # credential — /ui and /v1 reads are open to whatever can reach this port.
       TG_PROVISIONING_API_KEYS: dev-provisioning-key
       TG_DEV_SHARED_INGEST_KEY: dev-shared-ingest-key
+      # Lets an app claim its own per-installation key over `POST /v1/installations/{id}/enroll`
+      # with no credential, so a base URL is the whole integration. On here because that is the
+      # flow being developed against; in a real deployment it is a decision — an open endpoint
+      # cannot tell your app from anyone else who can reach it (see backend/.env.example).
+      TG_SELF_ENROLLMENT_ENABLED: "true"
     # Which URL a client puts in its transport depends on where that client runs. `127.0.0.1` here
     # means the port is only reachable from this machine and its emulators — a phone on the Wi-Fi
     # needs the device overlay, which is the one file that relaxes this:

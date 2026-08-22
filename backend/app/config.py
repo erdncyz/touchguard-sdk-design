@@ -49,21 +49,32 @@ class Settings(BaseSettings):
     rate_limit_burst: int = 15
 
     # --- Credentials ------------------------------------------------------------------------
-    #: Operator credentials for the read endpoints, comma-separated. Deliberately distinct from
-    #: any ingest key: an extracted client key must not be able to read anyone's history.
-    operator_api_keys: str = ""
+    #: The read endpoints and the console at `/ui` have no credential: they are open to whatever can
+    #: reach this address, by choice, so that opening the URL is the whole interaction. There is
+    #: nothing to configure here for reads — reachability is the access control.
 
-    #: Provisioning credentials for `POST /v1/installations/{id}/key`, comma-separated. A third
-    #: credential, distinct from both of the above, because the three privileges are different sizes:
-    #: ingest writes one installation's telemetry, operator reads everyone's history, provisioning
-    #: mints ingest keys for arbitrary installations. Granting any one of them must not grant
-    #: another. Unset means the provisioning endpoints answer 503 — an existing deployment does not
-    #: silently acquire a key-minting endpoint by upgrading.
+    #: Provisioning credentials for `POST /v1/installations/{id}/key`, comma-separated. Distinct
+    #: from any ingest key, because the two privileges are different sizes: ingest writes one
+    #: installation's telemetry, provisioning mints ingest keys for arbitrary installations. Holding
+    #: one must not grant the other. Unset means the provisioning endpoints answer 503 — an existing
+    #: deployment does not silently acquire a key-minting endpoint by upgrading.
     #:
     #: This is a server-to-server credential for the integrator's own authenticated backend. It must
     #: never be compiled into a mobile app; an app that holds it can mint keys for installations that
     #: are not its own.
     provisioning_api_keys: str = ""
+
+    #: Open `POST /v1/installations/{id}/enroll`, on which an app claims its *own* first ingest key
+    #: with no credential at all, so the base URL is the only thing it has to be configured with.
+    #:
+    #: Off by default, and the trade-off is real: an unauthenticated endpoint cannot tell a genuine
+    #: install from anyone else who can reach it, so an ingest signature no longer proves the report
+    #: came from a client this deployment handed a key to. What survives is per-installation
+    #: revocation, replay protection, body integrity and the rate limits. Turn it on when there is no
+    #: backend of your own to vouch for installs (`provisioning_api_keys` is the alternative), and
+    #: keep in mind it is one endpoint on one address — not the same exposure as a shared key
+    #: compiled into every copy of the app.
+    self_enrollment_enabled: bool = False
 
     #: A single shared ingest key, for local development and the test suite only. In production
     #: each installation has its own key in `installation_keys`, provisioned by the host app's
@@ -82,12 +93,6 @@ class Settings(BaseSettings):
 
     environment: str = Field(default="production")
 
-    #: Serve the read-only operator console at `/ui` in production too. Off by default, the same
-    #: posture as `/docs`: outside production it is served regardless, because that is where it is
-    #: useful; in production, exposing a browser page for behavioral history is a deployment
-    #: decision (who can reach the port, is it behind SSO) and must be made on purpose.
-    operator_ui_in_production: bool = False
-
     @field_validator("nonce_ttl_seconds")
     @classmethod
     def _ttl_outlives_window(cls, v: int, info) -> int:
@@ -100,10 +105,6 @@ class Settings(BaseSettings):
         return v
 
     @property
-    def operator_keys(self) -> frozenset[str]:
-        return frozenset(k.strip() for k in self.operator_api_keys.split(",") if k.strip())
-
-    @property
     def provisioning_keys(self) -> frozenset[str]:
         return frozenset(k.strip() for k in self.provisioning_api_keys.split(",") if k.strip())
 
@@ -111,16 +112,11 @@ class Settings(BaseSettings):
     def _credentials_are_distinct(self) -> Settings:
         """Refuse a configuration where one credential is also another.
 
-        The whole point of three credentials is that holding one does not confer the others. Reusing
-        the same string for two of them is the configuration that looks correct, passes every test,
+        The whole point of separate credentials is that holding one does not confer the other.
+        Reusing the same string for both is the configuration that looks correct, passes every test,
         and silently grants the union of both privileges.
         """
         provisioning = self.provisioning_keys
-        if provisioning & self.operator_keys:
-            raise ValueError(
-                "TG_PROVISIONING_API_KEYS must not reuse a value from TG_OPERATOR_API_KEYS: "
-                "minting ingest keys and reading behavioral history are separate privileges"
-            )
         if self.dev_shared_ingest_key and self.dev_shared_ingest_key in provisioning:
             raise ValueError(
                 "TG_PROVISIONING_API_KEYS must not reuse TG_DEV_SHARED_INGEST_KEY: an ingest key "
@@ -131,10 +127,6 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
-
-    @property
-    def operator_ui_enabled(self) -> bool:
-        return self.operator_ui_in_production or not self.is_production
 
 
 @lru_cache

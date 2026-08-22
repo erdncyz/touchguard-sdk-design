@@ -52,7 +52,7 @@ design is arranged to avoid.
 | `initialize(context, config = TouchGuardConfig())` | idempotent; reads or creates the installation id, installs the collector |
 | `start()` / `stop()` | begin/end observation. `stop()` clears the in-memory history |
 | `setUserId("usr_f298ab029")` | attaches your opaque id. Starts a new session if the user changed |
-| `clearUser()` | logout: `userId = null`, new session, history dropped |
+| `clearUser()` | logout: `userId = null`, new session, history dropped — reporting continues anonymously |
 | `resetSession()` | new `sessionId`, history cleared, `installationId` preserved |
 | `setContext(TouchContext.PAYMENT)` | labels what the user is doing. Reported; never changes the verdict |
 | `getClassification()` | `HUMAN` / `AUTOMATION` / `UNKNOWN` |
@@ -68,6 +68,13 @@ design is arranged to avoid.
 Pass an id that means nothing outside your own systems: `"usr_f298ab029"`, not an email address,
 phone number or name. TouchGuard stores it in RAM only, never persists it, and never derives or
 guesses it — the SDK has no way to read an account identifier and does not try.
+
+On logout call `clearUser()`, which rotates the session so the next person on a shared handset does
+not inherit the previous one's gesture history (§82). It does not stop anything: only `stop()` does
+that, so the SDK keeps analysing and keeps reporting with `userId` omitted from the envelope. That
+traffic has no user row on the backend, so it shows under Installations in the console
+(`GET /v1/installations?identity=anonymous`) and never under a user — an empty user list after logout
+means "nobody is signed in", not "reporting stopped".
 
 ### What is persisted
 
@@ -139,6 +146,105 @@ Implementations must not block and must not throw; the SDK treats any failure as
 carries on. See [`docs/backend.md`](backend.md) for the reference receiver, including the HMAC
 scheme and replay window.
 
+### Or take the reference transport
+
+Writing that transport by hand means writing the HMAC signing string, the body-by-hash binding, a
+send throttle, key caching, and 401-driven key refresh — and the parts that are easy to get subtly
+wrong are the parts that fail silently. `touchguard-transport` is an **opt-in second artifact** that
+does all of it:
+
+```kotlin
+// build.gradle.kts
+implementation("com.touchguard:touchguard:1.0.0")
+implementation("com.touchguard:touchguard-transport:1.0.0")
+```
+
+```kotlin
+import com.touchguard.transport.CachingIngestKeyProvider
+import com.touchguard.transport.HttpTelemetryTransport
+
+// The only thing you supply: a call to *your own* backend, over the session it has already
+// authenticated. Nothing in the SDK can mint a key — only your server knows the caller is genuine.
+val keys = CachingIngestKeyProvider(this) { installationId ->
+    myApi.provisionTouchGuardKey(installationId)
+}
+
+TouchGuard.initialize(this, TouchGuardConfig(enableRemoteReporting = true))
+TouchGuard.setTransport(
+    HttpTelemetryTransport(
+        HttpTelemetryTransport.Configuration(
+            baseUrl = "https://tg.example.com",       // your deployment; the SDK names no default
+            minimumReportIntervalMillis = 5_000,      // 20:1 against the 250 ms analysis interval
+        ),
+        keyProvider = keys,
+    ),
+)
+TouchGuard.start()
+```
+
+On your side, that one call forwards to the provisioning endpoint with the server-to-server
+credential — see "Provisioning a key at runtime" in
+[`docs/backend.md`](backend.md#provisioning-a-key-at-runtime). The provisioning key stays on your
+server; the app only ever sees the ingest key minted for its own installation.
+
+The module needs `android.permission.INTERNET`, and deliberately does **not** declare it: a library
+manifest merges into the host's, so declaring it would add network access to apps that had chosen not
+to have any. If your app does not already have the line, add it.
+
+#### …or with nothing but the base URL
+
+If there is no backend of yours to ask, and the deployment has `TG_SELF_ENROLLMENT_ENABLED=true`, the
+app can claim its own key straight from the collector. It then holds no credential at all and the
+whole client-side configuration is one URL:
+
+```kotlin
+val baseUrl = "https://tg.example.com"
+TouchGuard.setTransport(
+    HttpTelemetryTransport(
+        HttpTelemetryTransport.Configuration(baseUrl = baseUrl),
+        keyProvider = CachingIngestKeyProvider(this, SelfEnrollment.fetch(baseUrl)),
+    ),
+)
+```
+
+`SelfEnrollment` posts to `/v1/installations/{id}/enroll` with no credential and no body, and latches
+itself off after a `409` (this installation already enrolled) or a `503` (the deployment has
+self-enrollment off) — neither answer changes, and without the latch the SDK would spend a request
+per report interval for the life of the process. A `429` or a `5xx` *is* retried.
+
+Read "Self-enrollment, when the base URL has to be enough" in
+[`docs/backend.md`](backend.md#self-enrollment-when-the-base-url-has-to-be-enough) before choosing
+this. The short version: the key stays out of the APK, but an open endpoint cannot tell your app from
+anyone else who can reach it, so a signature no longer proves the sender is a real copy of the app.
+Enrollment is once per installation, so a revoked install stops reporting for good instead of
+re-admitting itself.
+
+What the module handles so an integration does not have to:
+
+| Concern | Behaviour |
+|---|---|
+| Signing | `HMAC-SHA256(key, "ts.nonce.sha256(body)")`, signed over the exact bytes POSTed |
+| Body stability | keys written in sorted order by a 150-line JSON writer, so the signed bytes are the sent bytes on every device |
+| Throttling | one report per `minimumReportIntervalMillis`, spent on the *attempt* so an outage cannot be retried at 4 Hz |
+| Key storage | `EncryptedSharedPreferences` in its own file, per installation — and memory-only, never plaintext, if the keystore is unavailable |
+| Key refresh | a `401` discards the cached key, re-fetches, and retries **once** with a fresh nonce |
+| Cold-start races | single-flight, so two concurrent reports cause one provisioning call |
+| `429` | honours `Retry-After` before attempting again |
+| Plaintext HTTP | refused unless `allowsInsecureHttp = true`, and never downgraded silently |
+| Failures | logged, never thrown, never queued to disk — a stale verdict is worth less than the next one |
+
+It adds one dependency, `androidx.security-crypto`, which `:touchguard` already uses. The HTTP call
+is `HttpURLConnection` rather than a bundled client: an app that already tunes and pins OkHttp should
+pass its own `HttpSender` instead, and the ~15 lines that takes are in that interface's KDoc.
+
+Still no endpoint, no credential and no HTTP client inside `:touchguard` itself: an app that does not
+depend on `touchguard-transport` contains none of this, which is why it is a separate artifact rather
+than a flag.
+
+Set `debugLogging = true` on the configuration while wiring it up. A rejected report logs the status
+and the server's message — the difference between five minutes and an afternoon, because a silent
+`400` on a field name looks exactly like "the SDK isn't working".
+
 ## R8 / ProGuard
 
 Nothing to add. `consumer-rules.pro` ships with the AAR: it keeps the public entry points (so a Java
@@ -183,6 +289,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 cd android-sdk
 
 ./gradlew :touchguard-core:test :touchguard:testDebugUnitTest   # engine + parity + platform layer
+./gradlew :touchguard-transport:testDebugUnitTest                # signing vector, key lifecycle, envelope
 ./gradlew :sample-app:assembleDebug
 ./gradlew :touchguard-core:test --tests '*PerformanceTest*'      # the budget in docs/performance.md
 ```
@@ -194,13 +301,14 @@ port be held to the same numbers (±0.001) against `shared/test-vectors`. Both m
 
 ## Releasing
 
-Both published modules take their coordinates and version from the root build file, so they cannot
-be released against each other at mismatched versions — they share an engine ABI, and a mismatch is
-a runtime failure rather than a build error.
+All three published modules take their coordinates and version from the root build file, so they
+cannot be released against each other at mismatched versions — they share an engine ABI, and a
+mismatch is a runtime failure rather than a build error.
 
 ```bash
 # bump touchguard.version in android-sdk/gradle.properties, then:
-./gradlew :touchguard-core:publishToMavenLocal :touchguard:publishToMavenLocal
+./gradlew :touchguard-core:publishToMavenLocal :touchguard:publishToMavenLocal \
+          :touchguard-transport:publishToMavenLocal
 find ~/.m2/repository/com/touchguard -type f      # AAR/JAR + sources + POM + Gradle metadata
 ```
 
@@ -219,6 +327,18 @@ in CI where the key lives.
 - **Do not describe this as 100 % bot detection.** It is not, and
   [`docs/threat-model.md`](threat-model.md) states which threats cannot be honestly claimed.
 - **Do not treat `UNKNOWN` or `accessibilityActive` as risk.**
+- **Do not put the provisioning key in the APK.** It mints an ingest key for *any* installation id, so
+  in an APK it is a key to the whole fleet — and `strings` on an extracted `classes.dex` finds it.
+  The app calls your backend; your backend holds that key. `SelfEnrollment` is the supported way for
+  an app to get a key without one: an endpoint that mints only for the id in its own path, once, is a
+  different thing from a credential that mints for any id.
+- **Do not ship the shared development ingest key.** It is accepted from any installation, which is
+  the opposite of a per-installation credential. The backend refuses it under
+  `TG_ENVIRONMENT=production`, but a release build should not contain it in the first place.
+- **Do not ship `allowsInsecureHttp = true`.** Plaintext telemetry is rewritable in flight, and an
+  attacker turning every `AUTOMATION` into `HUMAN` defeats the feature entirely. It exists for a LAN
+  test rig, which also needs `android:usesCleartextTraffic="true"` in a debug manifest — not in the
+  main one.
 - **Do not pass an email, phone number or name as `userId`.**
 - **Do not call `getResult()` in a tight loop expecting fresh analysis.** It returns the last
   computed verdict; analysis is throttled to once per 250 ms by design. Use `evaluateAction()` when

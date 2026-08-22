@@ -8,7 +8,7 @@ Key provisioning lives in three places, for three different callers, over one im
   does not — which is the fleet case, since a per-installation key has to be minted the first time
   each install asks for one and nobody runs a CLI a million times.
 
-The endpoint is behind its own credential, distinct from ingest and operator, and closed unless
+The endpoint is behind its own credential, distinct from any ingest key, and closed unless
 configured. What must stay true in all three is that the *app* never mints its own key: the
 integrator's own authenticated backend decides the caller is a genuine install first (§95).
 

@@ -1,4 +1,4 @@
-"""Ingest authentication, replay rejection, and operator authorization.
+"""Ingest authentication, replay rejection, and provisioning authorization.
 
 The starting assumption is the one from the requirements (§52, §95): the client is hostile, or at
 least fully readable. Anything shipped inside the app is extractable, so nothing here trusts the
@@ -8,11 +8,12 @@ What it can do is bound the damage:
 * a signature keyed per installation, so one leaked key forges one installation and can be revoked
   alone;
 * a timestamp window plus a single-use nonce, so a captured request cannot be resent;
-* a separate operator credential for reads, so an extracted ingest key cannot read anyone's
-  history;
-* a third, separate provisioning credential for minting ingest keys, held only by the integrator's
-  own backend, so neither an extracted ingest key nor the console's operator key can issue itself a
-  key for someone else's installation.
+* a separate provisioning credential for minting ingest keys, held only by the integrator's own
+  backend, so an extracted ingest key cannot issue itself a key for someone else's installation.
+
+The read endpoints have no credential of their own: they are open to whoever can reach the address
+(see `app/routers/read.py`), so an extracted ingest key gains nothing there that a bare `curl` did
+not already have.
 
 Detecting a *forged but well-formed* `HUMAN` report is out of reach for any per-request check. That
 is handled statistically over time by the read endpoints — see `docs/backend.md`.
@@ -39,7 +40,6 @@ HEADER_INSTALLATION = "X-TG-Installation"
 HEADER_TIMESTAMP = "X-TG-Timestamp"
 HEADER_NONCE = "X-TG-Nonce"
 HEADER_SIGNATURE = "X-TG-Signature"
-HEADER_OPERATOR = "X-TG-Operator-Key"
 HEADER_PROVISIONING = "X-TG-Provisioning-Key"
 
 
@@ -180,28 +180,6 @@ class IngestAuthenticator:
     def evict_expired_nonces(self, db: DbSession, now: datetime) -> int:
         result = db.execute(delete(RequestNonce).where(RequestNonce.expires_at < now))
         return result.rowcount or 0
-
-
-def require_operator(
-    operator_key: str | None = Header(default=None, alias=HEADER_OPERATOR),
-    settings: Settings = Depends(get_settings),
-) -> None:
-    """Authorize a read endpoint.
-
-    A distinct credential from ingest, and compared in constant time. If no operator key is
-    configured the read endpoints are closed rather than open — failing shut is the only safe
-    default for an endpoint that returns behavioral history.
-    """
-    allowed = settings.operator_keys
-    if not allowed:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="no operator credential configured; read endpoints are closed",
-        )
-    if operator_key is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="missing operator key")
-    if not any(hmac.compare_digest(operator_key, candidate) for candidate in allowed):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid operator key")
 
 
 def require_provisioner(

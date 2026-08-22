@@ -30,6 +30,10 @@ subprojects {
                             "touchguard-core" ->
                                 "TouchGuard detection engine: pure Kotlin/JVM, no Android " +
                                     "dependency, no I/O. Behavioral human-vs-automation scoring."
+                            "touchguard-transport" ->
+                                "Optional TouchGuard telemetry transport: signs reports with a " +
+                                    "per-installation HMAC key and POSTs them to a collector the " +
+                                    "host names. Carries no endpoint and no credential of its own."
                             else ->
                                 "TouchGuard for Android: on-device behavioral analysis that " +
                                     "classifies interaction as HUMAN, AUTOMATION or UNKNOWN. " +

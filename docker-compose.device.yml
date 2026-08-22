@@ -8,8 +8,8 @@
 # someone uncomments and forgets.
 #
 # What that means while it is running: every device on the local network can reach an API that
-# accepts plain HTTP (`TG_REQUIRE_HTTPS=false`), holds a shared ingest key, and serves the operator
-# console at `/ui` with `dev-operator-key`. On a home or office Wi-Fi that is a test rig; on a
+# accepts plain HTTP (`TG_REQUIRE_HTTPS=false`), holds a shared ingest key, and serves the console at
+# `/ui` to anyone who opens it — there is no key to ask for. On a home or office Wi-Fi that is a test rig; on a
 # conference or hotel network it is an open database of behavioral history. Bring it down when the
 # test is over:
 #

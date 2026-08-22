@@ -6,7 +6,7 @@ human or like automation?* — by storing aggregates only.
 
 The backend is **optional**. The SDK is local-first and fully functional with no network.
 
-It is implemented and tested: 141 pytest tests, green on SQLite (the fast suite) and against real
+It is implemented and tested: 157 pytest tests, green on SQLite (the fast suite) and against real
 PostgreSQL 16 (the migration, index and `jsonb` suite). Every design statement below describes code
 in `backend/`, not an intention. Its security properties are itemised with their evidence in
 [`hardening.md`](hardening.md).
@@ -17,10 +17,10 @@ in `backend/`, not an intention. Its security properties are itemised with their
 docker compose up -d api        # starts db, waits for pg_isready, migrates, then serves :8000
 curl localhost:8000/healthz     # {"status":"ok"}
 curl localhost:8000/readyz      # {"status":"ready"} — this one touches the database
-open localhost:8000/ui          # operator console, non-production environments only
+open localhost:8000/ui          # operator console — no key to enter, the URL is enough
 open localhost:8000/docs        # interactive API, non-production environments only
 
-docker compose run --rm api pytest -q           # → 141 passed
+docker compose run --rm api pytest -q           # → 157 passed
 
 # reachable from a phone on the same Wi-Fi, for real-device testing (see docs/ios.md)
 docker compose -f docker-compose.yml -f docker-compose.device.yml up -d api
@@ -52,7 +52,7 @@ eval curl -X POST localhost:8000/v1/results $HDRS \
   --data-binary @shared/test-vectors/payload-example.json
 # → 202 {"status":"accepted","receivedAt":"..."}
 
-curl -H 'X-TG-Operator-Key: dev-operator-key' localhost:8000/v1/users/user_123
+curl localhost:8000/v1/users/user_123      # reads need no credential
 # → the user, its installations and its per-classification counts
 ```
 
@@ -64,9 +64,16 @@ with `environment=production` makes the app refuse to boot rather than start in 
 ## The operator console
 
 `GET /ui` — a browser view of the endpoints below, reading only apart from the one erasure call
-described further down: fleet totals, the automation-score histogram, a paginated user list, and
-drill-down from a user to its devices, sessions and individual analyses. Three static files
+described further down: fleet totals, the automation-score histogram, a paginated user list, a
+paginated installation list, and drill-down from either into devices, sessions and individual
+analyses. Three static files
 (`app/static/`), no build step, no dependencies, served by the same app they read from.
+
+There are two lists, not one, because behavior does not always have a person attached. A logged-out
+app keeps reporting with no user id, so it cannot appear in the user list at all — the Installations
+panel is where it shows, with the row marked `logged out` and a filter to isolate exactly those. An
+empty user list plus a busy installation list is the normal picture of an app nobody has signed into,
+and without the second list it reads as "reporting stopped".
 
 A detail view is written for someone who does not already know the model. It opens with the verdict
 in a sentence (`4 of 8 analyses looked like a real person, and none looked like automation`) rather
@@ -81,7 +88,7 @@ absolute time in the tooltip.
 ```bash
 # fill a local database with a plausible fleet first, so there is something to look at
 docker compose run --rm api python tools/seed_demo.py --url http://api:8000
-open localhost:8000/ui          # paste the operator key (compose sets `dev-operator-key`)
+open localhost:8000/ui          # nothing to type — it loads as soon as it opens
 ```
 
 `seed_demo.py` is a development tool, outside the `app` package: 8 installations across 6 users,
@@ -92,20 +99,23 @@ key, which cannot exist in production, and refuses a non-localhost target.
 
 What the console deliberately is not:
 
-- **Not a second way in.** It holds no server-side session and sets no cookie. The operator key is
-  typed into the page, kept in `sessionStorage` (gone when the tab closes), and sent as
-  `X-TG-Operator-Key` on every request — the same credential a `curl` uses. Serving the page grants
-  nothing: `GET /ui` needs no credential, and the first request it makes still answers 401 without
-  one.
+- **Not a second way in.** It holds no server-side session, sets no cookie, and asks for no
+  credential — because the endpoints behind it have none either. Opening the URL is the whole
+  interaction, and the page can do exactly what a `curl` against the same address can do, no more.
+  **That is the exposure to be clear about: whoever can reach this port can read every user's
+  behavioral history and erase users.** Reachability is the access control here, the same trade
+  self-enrollment makes; bind it to a network you trust or put a proxy in front of it.
 - **Not able to write, except to erase.** The one non-GET it can issue is
   `DELETE /v1/users/{id}` — cascading erasure, for a deletion request. It sits on that user's own
-  page, never on a list row, and the button stays inert until the operator types the
-  `externalUserId` out. Erasure is irreversible, so the gate is a value that has to be reproduced
-  rather than a dialog dismissed by reflex; `python -m app.cli` still does the same job. Nothing
-  else is writable: no configuration, no threshold, no re-classification, no ingest.
-- **Not on in production by default.** Same posture as `/docs`: served outside production, and in
-  production only with `TG_OPERATOR_UI_IN_PRODUCTION=true`, because exposing a browser page onto
-  behavioral history is a deployment decision (who can reach the port, is it behind SSO).
+  page, never on a list row, and the button stays inert until the `externalUserId` is typed out.
+  Erasure is irreversible, so the gate is a value that has to be reproduced rather than a dialog
+  dismissed by reflex; `python -m app.cli` still does the same job. Nothing else is writable: no
+  configuration, no threshold, no re-classification, no ingest. With no credential in front of it,
+  that typed-id gate is the only thing between a mis-click and an erasure — another reason the port
+  matters more than the page.
+- **Served in every environment.** There is no flag for this any more: with no credential to
+  withhold, withholding the page would hide a view, not an access. The decision that matters is who
+  can reach the port.
 
 It shows no coordinates, no pressure samples and no gesture paths, because there are none to show —
 the ingest schema has no field that can carry one. `pressureCapable: false` appears as the flag
@@ -166,17 +176,52 @@ Three rules that the code enforces rather than documents:
 
 - **The provisioning key never goes into a mobile app.** Whoever holds it can mint a key for *any*
   installation id, which is the whole fleet. It belongs in the integrator's server environment only.
-  `TG_PROVISIONING_API_KEYS`, `TG_OPERATOR_API_KEYS` and `TG_DEV_SHARED_INGEST_KEY` must be three
-  distinct values; reusing one collapses the privilege separation and the app refuses to boot.
+  `TG_PROVISIONING_API_KEYS` and `TG_DEV_SHARED_INGEST_KEY` must be distinct values; reusing one
+  collapses the privilege separation and the app refuses to boot.
 - **There is no read-back.** No `GET` route anywhere returns a stored key — a test asserts this
-  against the live route table. Recovery from a lost key is rotation, not retrieval, so a leaked
-  operator or provisioning credential cannot be turned into someone else's signing key.
+  against the live route table. Recovery from a lost key is rotation, not retrieval, so neither a
+  leaked provisioning credential nor read access can be turned into someone else's signing key.
 - **Every call mints a fresh secret and invalidates the previous one** (`rotated: true` says so).
   The device notices via a `401` on its next report and re-fetches; there is no grace window, because
   two live keys for one installation is exactly the state a stolen key wants to be in.
 
 Leave `TG_PROVISIONING_API_KEYS` unset and the endpoints answer `503` with a pointer to the CLI. That
 is the right default: a deployment that provisions by hand should not expose the route at all.
+
+### Self-enrollment, when the base URL has to be enough
+
+Not every integration has a backend to do the vouching, and the one above cannot work without it.
+`TG_SELF_ENROLLMENT_ENABLED=true` opens a second door where the app asks the collector directly:
+
+```bash
+# the app itself, with no credential of any kind
+curl -X POST https://tg.example.com/v1/installations/<installation-uuid>/enroll
+# → 201 {"installationId":"…","secret":"…","issuedAt":"…"}
+# → 409 on the second attempt for the same id, forever
+# → 503 when TG_SELF_ENROLLMENT_ENABLED is not set
+```
+
+The client-side configuration is then one URL and nothing else — no secret in the bundle, no
+credential to rotate, no endpoint of your own to deploy first.
+
+**What it gives up, stated once and plainly:** an unauthenticated endpoint cannot tell your app from
+anyone else who can reach the address. An ingest signature therefore stops proving "this report came
+from a client we issued a key to" and proves only "this came from something that enrolled". Someone
+can invent installation ids, enroll them and submit plausible telemetry, bounded by the per-IP rate
+limit. What survives is worth keeping: bodies cannot be tampered with in flight, requests cannot be
+replayed, each installation is a separately revocable identity, and the classification was never the
+sole authority for a decision in the first place. If you have a backend, use the provisioning endpoint
+instead — the two are alternatives, not layers.
+
+Enrollment is **once per installation**, including an id whose key was revoked. That is deliberate: if
+a revoked installation could re-enroll, `DELETE …/key` would buy an operator seconds, and revocation
+is the only lever they have. The consequence for a URL-only app is that a revoked or rotated
+installation stops reporting for good rather than being quietly re-admitted; it comes back as a new
+installation on reinstall. The refusal never returns the live key — there is still no read-back
+anywhere.
+
+Every boot with this on logs a warning naming the trade-off, because it is otherwise invisible from
+the outside until someone notices installations nobody shipped.
 
 ## Responsibilities
 
@@ -323,6 +368,7 @@ detected" hands the attacker a free oracle to tune against.
 |---|---|
 | `GET /v1/users?classification=&since=&limit=&cursor=` | paginated users with counts per classification |
 | `GET /v1/users/{external_user_id}` | user summary + installations + recent sessions |
+| `GET /v1/installations?identity=&classification=&since=&limit=&cursor=` | paginated installations with counts; `identity=anonymous` isolates logged-out installs |
 | `GET /v1/installations/{installation_id}` | device whitelist, sessions, score history |
 | `GET /v1/sessions/{session_id}` | session detail + its results |
 | `GET /v1/stats/summary?since=` | classification distribution, automation rate, score histogram |
@@ -330,8 +376,15 @@ detected" hands the attacker a free oracle to tune against.
 | `GET /healthz`, `GET /readyz` | liveness / readiness |
 | `GET /ui` | the operator console above — a client of these endpoints, not one of them |
 
-Read endpoints use a separate operator credential from the ingest credential. An extracted client
-key must not be able to read anyone's history.
+A logged-out app is only visible through the installation list. `clearUser()` rotates the session
+and drops the user id; the SDK keeps analysing and keeps reporting, so the results land on the
+installation with `userId: null` and cannot appear under any user. `GET /v1/users` being empty
+therefore means "nobody is signed in", not "nothing is arriving" — `GET /v1/installations` is where
+that traffic shows, and the console has a panel for it.
+
+Read endpoints take **no credential at all** — including `DELETE /v1/users/{id}`. Anything that can
+reach the address can read and erase; see the console section above for why, and for what to do about
+it (bind the port, or front it with a proxy).
 
 ### Provisioning endpoints
 
@@ -339,25 +392,33 @@ key must not be able to read anyone's history.
 |---|---|
 | `POST /v1/installations/{installation_id}/key` | `201` a freshly minted ingest secret, shown once |
 | `DELETE /v1/installations/{installation_id}/key` | `200` the revocation timestamp; idempotent |
+| `POST /v1/installations/{installation_id}/enroll` | `201` the same, once per installation, with no credential |
 
-Both require `X-TG-Provisioning-Key`, which is neither the ingest nor the operator credential: an
-operator key can read history but cannot mint a signing key, and the provisioning key can mint one
-but cannot read a single result. See "Provisioning a key at runtime" above for the flow and the rules.
+The first two require `X-TG-Provisioning-Key`, which is not the ingest credential: an extracted
+client key cannot mint a signing key for someone else's installation. See "Provisioning a key at
+runtime" above for the flow and the rules.
+
+`/enroll` takes no credential and is closed unless `TG_SELF_ENROLLMENT_ENABLED=true`, when it answers
+`503`. It is for integrations whose only configuration is a base URL — read "Self-enrollment, when the
+base URL has to be enough" above before turning it on, because it changes what an ingest signature
+proves.
 
 ## Security
 
 Per requirement, **no server secret is hardcoded in the SDK**, and client-side secrets are assumed
 extractable. So:
 
-- The HMAC key is **per-installation** and provisioned by the host app's own authenticated backend
-  session, then handed to the SDK's transport at runtime. It is not in the artifact, not in
-  `strings`, not in the APK/IPA.
+- The HMAC key is **per-installation** and handed to the SDK's transport at runtime — either by the
+  host app's own authenticated backend session, or by the app enrolling itself if the deployment has
+  opted into that. Either way it is not in the artifact, not in `strings`, not in the APK/IPA.
+  Self-enrollment keeps the key out of the bundle but does not authenticate the client; the section
+  above says exactly what that costs.
 - A compromised key therefore forges one installation's telemetry, not the fleet's — and it can be
   revoked for that installation alone.
-- Three credentials, three privileges, and no overlap: **ingest** signs one installation's reports,
-  **operator** reads aggregates, **provisioning** mints ingest keys. `Settings` refuses to start if any
-  two of them share a value, because a single shared string would silently grant an extracted client
-  key the power to read the fleet's history or mint keys for it.
+- Two credentials, two privileges, and no overlap: **ingest** signs one installation's reports,
+  **provisioning** mints ingest keys. `Settings` refuses to start if they share a value, because a
+  single shared string would silently grant an extracted client key the power to mint keys for the
+  fleet. Reads have no credential — a deliberate choice, stated in full above.
 - Replay protection: `timestamp` window + `nonce` uniqueness table with TTL eviction.
 - Rate limiting per installation and per IP, with a burst allowance; `429` with `Retry-After`.
 - Strict Pydantic models with `extra="forbid"`, mirroring `additionalProperties: false`. Unknown

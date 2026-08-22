@@ -117,9 +117,10 @@ TouchGuard.setTransport(object : TelemetryTransport {
 TouchGuard.shared.setTransport(myTransport)
 ```
 
-On iOS there is also an opt-in reference implementation, so signing, throttling, keychain storage and
-401-driven key refresh do not have to be rewritten per integration. It is a separate SPM product —
-link it and the endpoint is still yours to name, the credential still comes from your backend:
+Both platforms also have an opt-in reference implementation, so signing, throttling, encrypted key
+storage and 401-driven key refresh do not have to be rewritten per integration. Each is a separate
+artifact — take it and the endpoint is still yours to name, the credential still comes from your
+backend:
 
 ```swift
 import TouchGuardTransport
@@ -131,9 +132,27 @@ let keys = KeychainIngestKeyProvider { installationId in
 TouchGuard.shared.setTransport(HTTPTelemetryTransport(configuration, keyProvider: keys))
 ```
 
-An integration that does not link it contains no HTTP client and no endpoint at all. The Android
-equivalent is not written yet; on that side the transport is still yours to implement against the
-signature scheme in [`docs/backend.md`](docs/backend.md).
+```kotlin
+// implementation("com.touchguard:touchguard-transport:1.0.0")
+import com.touchguard.transport.*
+
+val keys = CachingIngestKeyProvider(this) { installationId ->
+    myApi.provisionTouchGuardKey(installationId)                            // your session, your server
+}
+TouchGuard.setTransport(
+    HttpTelemetryTransport(
+        HttpTelemetryTransport.Configuration(baseUrl = "https://tg.example.com"),
+        keyProvider = keys,
+    ),
+)
+```
+
+If there is no backend of yours to ask, that closure can `POST /v1/installations/{id}/enroll` on the
+collector instead and the app then holds no credential at all — `SelfEnrollment.fetch(baseUrl)` on
+Android does exactly that. See [§4](#how-the-app-gets-its-ingest-key) for what it trades away.
+
+An integration that does not take the transport artifact contains no HTTP client and no endpoint at
+all.
 
 Only aggregate scores are transmittable. Coordinates, pressure and gesture paths never leave the
 device and never touch disk, in any mode.
@@ -146,7 +165,7 @@ docker compose up -d api                 # starts Postgres, migrates, serves :80
 
 curl localhost:8000/healthz              # {"status":"ok"}
 open localhost:8000/docs                 # interactive API (non-production only)
-open localhost:8000/ui                   # operator console — key: dev-operator-key
+open localhost:8000/ui                   # operator console — no key, the URL is enough
 ```
 
 ### Which URL the app should point at
@@ -170,7 +189,7 @@ See something in the console:
 docker compose run --rm api python tools/seed_demo.py --url http://api:8000
 ```
 
-Tests: `docker compose run --rm api pytest -q` → 141 passed.
+Tests: `docker compose run --rm api pytest -q` → 157 passed.
 Note it **empties the compose database**; `docker compose restart api` re-migrates afterwards.
 
 Stop with `docker compose down` (add `-v` to drop the data volume).
@@ -192,15 +211,42 @@ grace period, so call this when an installation has no key or ingest answered 40
 launch. `DELETE` the same path to revoke. `python -m app.cli issue-key <uuid>` does the same job
 from the CLI.
 
+**If you have no backend to do that**, set `TG_SELF_ENROLLMENT_ENABLED=true` (compose already does)
+and the app claims its own key from the collector, so a base URL is the entire client configuration:
+
+```bash
+curl -X POST localhost:8000/v1/installations/<installation-uuid>/enroll   # no credential
+# → 201 {"installationId":"…","secret":"…","issuedAt":"…"}   ·   409 on any later attempt
+```
+
+Once per installation, so revoking a key still stops that client. The trade-off is real and worth
+reading before you turn it on: an open endpoint cannot tell your app from anyone else who can reach
+it, so a signature stops proving the sender was issued its key by you — see
+[`docs/backend.md`](docs/backend.md#self-enrollment-when-the-base-url-has-to-be-enough).
+
 Signature scheme, endpoints, data model and retention: [`docs/backend.md`](docs/backend.md).
+
+### Checking that an app's reports actually land
+
+```bash
+python3 tools/verify_ios_integration.py           # config → reachability → signed round trip → negative controls
+python3 tools/verify_ios_integration.py --watch    # then touch the app; each report prints as it arrives
+```
+
+Runs on the host, because most of what breaks is outside the backend: the API published on loopback so
+no device can reach it, a base URL left stale by DHCP, ATS, a rotated key. It reads the app's own
+config file rather than trusting a value typed twice, prints a `fix:` line for every failure, and
+verifies that tampered, replayed, expired, malformed and unsigned requests are all *refused* — so a
+green run cannot mean "a backend that accepts anything".
 
 ## Requirements
 
 - **Android**: minSdk 24, compileSdk 36, JVM 17. Zero permissions.
 - **iOS**: 14+, SPM, Swift 6. Public UIKit API only.
 - **Backend** (optional): Docker. Set `TG_ENVIRONMENT=production`, `TG_REQUIRE_HTTPS=true`, a real
-  `TG_OPERATOR_API_KEYS` and `TG_PROVISIONING_API_KEYS`, and no shared ingest key — the app refuses
-  to boot with a shared key in production.
+  `TG_PROVISIONING_API_KEYS`, and no shared ingest key — the app refuses to boot with a shared key in
+  production. Note the read endpoints and `/ui` take no credential: whoever reaches the port reads all
+  behavioral history, so bind it to a trusted network or front it with a proxy.
 
 ## Cost
 

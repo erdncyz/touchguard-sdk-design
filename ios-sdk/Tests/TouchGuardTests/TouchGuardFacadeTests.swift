@@ -113,6 +113,30 @@ final class TouchGuardFacadeTests: XCTestCase {
 
     // MARK: - Identity
 
+    func testLogoutDoesNotStopReporting() async {
+        // The property an integrator reads as broken when it is missing: after logout the backend
+        // looks idle, because a logged-out report has no user to be listed under. `clearUser()`
+        // rotates the session; only `stop()` stops reporting, and this is the test that says so.
+        let transport = CollectingTransport()
+        boot(TouchGuardConfig(privacyMode: .balanced, enableRemoteReporting: true))
+        TouchGuard.shared.setTransport(transport)
+        TouchGuard.shared.start()
+
+        TouchGuard.shared.setUserId("usr_a")
+        TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
+        let identified = await transport.next()
+        XCTAssertEqual(identified.userId, "usr_a")
+
+        TouchGuard.shared.clearUser()
+        TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
+        let anonymous = await transport.next()
+        XCTAssertNil(anonymous.userId, "a logged-out report carries no user, and is still sent")
+        XCTAssertEqual(anonymous.installationId, identified.installationId,
+                       "the same install keeps reporting — logout is not an uninstall")
+        XCTAssertNotEqual(anonymous.sessionId, identified.sessionId,
+                          "logout starts a new session, so behavior is not carried across users")
+    }
+
     func testTheInstallationIdSurvivesLogoutAndSessionResetButTheSessionIdDoesNot() {
         boot()
         TouchGuard.shared.start()

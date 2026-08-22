@@ -1,4 +1,4 @@
-"""Read endpoints: authorization, the shapes, pagination, and erasure."""
+"""Read endpoints: open access, the shapes, pagination, and erasure."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.models import AnalysisResult, Installation, Session, User
 
-from .conftest import Api, balanced_payload, make_settings, open_session, payload
+from .conftest import Api, balanced_payload, open_session, payload
 
 
 def _seed(api: Api) -> dict:
@@ -35,34 +35,25 @@ def _seed(api: Api) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------
-# Authorization
+# Access
 # ------------------------------------------------------------------------------------------------
 
 
-def test_reads_require_the_operator_credential(api):
-    assert api.get("/v1/users", operator=False).status_code == 401
-    assert (
-        api.get("/v1/users", headers={"X-TG-Operator-Key": "wrong"}, operator=False).status_code
-        == 401
-    )
+def test_reads_take_no_credential(api):
+    """Open by choice, so the console at `/ui` works from a URL and nothing else.
+
+    Asserted rather than left implicit: this is the project's largest deliberate exposure, and a
+    change that quietly puts a credential back in front of reads would break the one client that
+    cannot supply one. If reads should close again, this test is the place that says so.
+    """
     assert api.get("/v1/users").status_code == 200
+    # A stray credential header is neither required nor rejected — nothing compares it to anything.
+    assert api.get("/v1/users", headers={"X-TG-Operator-Key": "anything"}).status_code == 200
 
 
-def test_an_ingest_key_cannot_read(api):
-    # The two credentials are separate precisely so an extracted client key cannot read history.
-    from .conftest import SHARED_KEY
-
-    response = api.get("/v1/users", headers={"X-TG-Operator-Key": SHARED_KEY}, operator=False)
-    assert response.status_code == 401
-
-
-def test_reads_are_closed_when_no_operator_key_is_configured(app_factory):
-    # Failing shut, not open: the alternative is an unauthenticated endpoint that returns behavioral
-    # history because someone forgot an environment variable.
-    client = app_factory(make_settings(operator_api_keys=""))
-    response = Api(client=client).get("/v1/users")
-    assert response.status_code == 503
-    assert "read endpoints are closed" in response.json()["error"]
+def test_erasure_takes_no_credential_either(api):
+    api.post(payload(user_id="user_open"))
+    assert api.delete("/v1/users/user_open").status_code == 200
 
 
 # ------------------------------------------------------------------------------------------------
@@ -132,6 +123,89 @@ def test_unknown_user_is_a_404(api):
 # ------------------------------------------------------------------------------------------------
 # Installations and sessions
 # ------------------------------------------------------------------------------------------------
+
+
+def test_installation_list_includes_logged_out_installs(api):
+    """The reason this endpoint exists.
+
+    An app that has logged out keeps reporting with no user id, so its results cannot show up under
+    any user — `/v1/users` is structurally blind to them. If this list ever stops carrying the
+    anonymous install, logged-out traffic becomes invisible again even though it is being stored.
+    """
+    ids = _seed(api)
+    body = api.get("/v1/installations").json()
+
+    by_id = {i["id"]: i for i in body["items"]}
+    assert set(by_id) == {str(ids["phone"]), str(ids["tablet"]), str(ids["anon"])}
+
+    anon = by_id[str(ids["anon"])]
+    assert anon["userId"] is None
+    assert anon["counts"] == {"HUMAN": 0, "AUTOMATION": 0, "UNKNOWN": 1}
+    assert anon["resultCount"] == 1
+    assert anon["sessionCount"] == 1
+
+    phone = by_id[str(ids["phone"])]
+    assert phone["userId"] == "user_a"
+    assert phone["model"] == "Pixel 7"
+    assert phone["resultCount"] == 2
+
+
+def test_installation_list_can_be_narrowed_to_login_state(api):
+    ids = _seed(api)
+
+    anonymous = api.get("/v1/installations", params={"identity": "anonymous"}).json()
+    assert [i["id"] for i in anonymous["items"]] == [str(ids["anon"])]
+
+    identified = api.get("/v1/installations", params={"identity": "identified"}).json()
+    assert {i["id"] for i in identified["items"]} == {str(ids["phone"]), str(ids["tablet"])}
+
+
+def test_a_users_erasure_leaves_their_device_listed_anonymously(api):
+    """Erasure detaches an install rather than deleting it, and the list has to say so.
+
+    Otherwise a device that is still reporting after a deletion request would vanish from every
+    view, which is the same blind spot as logout with a worse cause.
+    """
+    ids = _seed(api)
+    api.delete("/v1/users/user_a")
+
+    anonymous = api.get("/v1/installations", params={"identity": "anonymous"}).json()
+    assert str(ids["phone"]) in {i["id"] for i in anonymous["items"]}
+    phone = next(i for i in anonymous["items"] if i["id"] == str(ids["phone"]))
+    assert phone["userId"] is None
+    # The results went with the user; the device row did not.
+    assert phone["resultCount"] == 0
+
+
+def test_installation_list_filters_by_classification_and_since(api):
+    ids = _seed(api)
+
+    unknown = api.get("/v1/installations", params={"classification": "UNKNOWN"}).json()
+    assert [i["id"] for i in unknown["items"]] == [str(ids["anon"])]
+
+    future = api.get("/v1/installations", params={"since": "2999-01-01T00:00:00Z"}).json()
+    assert future["items"] == []
+
+
+def test_installation_list_paginates_by_keyset(api):
+    for _ in range(5):
+        api.post(payload(installation_id=uuid.uuid4(), user_id=None))
+
+    first = api.get("/v1/installations", params={"limit": 2}).json()
+    assert len(first["items"]) == 2
+    assert first["nextCursor"]
+
+    second = api.get("/v1/installations", params={"limit": 2, "cursor": first["nextCursor"]}).json()
+    third = api.get("/v1/installations", params={"limit": 2, "cursor": second["nextCursor"]}).json()
+
+    seen = [i["id"] for page in (first, second, third) for i in page["items"]]
+    assert len(seen) == 5
+    assert len(set(seen)) == 5
+    assert third["nextCursor"] is None
+
+
+def test_a_malformed_installation_cursor_is_a_400(api):
+    assert api.get("/v1/installations", params={"cursor": "not-base64!!"}).status_code == 400
 
 
 def test_installation_detail_returns_the_device_whitelist_and_recent_results(api):

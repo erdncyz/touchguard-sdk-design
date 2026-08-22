@@ -2,15 +2,17 @@
 
 This is a *client* of the read endpoints, not a second way into the data. It holds no session, sets
 no cookie, and the server side of it has no database access at all — every number it displays came
-back from `/v1/...` under the same operator credential a `curl` would use, which the browser holds
-in `sessionStorage` and sends as `X-TG-Operator-Key`. That is the whole design, and deliberately so:
+back from `/v1/...` exactly as a `curl` would get it. That is the whole design, and deliberately so:
 
-* **No server-side session.** A login form would mean a second credential path to secure, with its
-  own cookie, CSRF and expiry story, guarding data that is already reachable with the operator key.
-  The console adds a view, not an authority.
-* **No key on the server, no key in the page.** Nothing here reads `operator_api_keys`. The key is
-  typed in, kept in `sessionStorage` (gone when the tab closes, not shared with other tabs), and can
-  be cleared from the header. A key baked into a template would be a key in the page source.
+* **No credential, anywhere.** There is no field to type a key into, no cookie, no
+  `sessionStorage`, and nothing on the server to configure: the read endpoints are open (see
+  `routers/read.py`), so the URL is the entire entry condition — open it and it works. The cost,
+  accepted on purpose and the same trade as self-enrollment: whoever can reach this address reads
+  every user's history and can erase users. Reachability is the access control: bind it to a network
+  you trust.
+* **No server-side session.** A login form would mean a credential path to secure, with its own
+  cookie, CSRF and expiry story, guarding data that is already open. The console adds a view, not an
+  authority.
 * **Reads, plus exactly one write.** `DELETE /v1/users/{id}` — cascading erasure, for a deletion
   request — is the only non-GET the page can issue, and it lives on that user's own page behind
   typing the id out. Nothing else: no configuration, no threshold, no re-classification, no ingest.
@@ -19,11 +21,11 @@ in `sessionStorage` and sends as `X-TG-Operator-Key`. That is the whole design, 
 
 `no-store` comes from the app's own middleware, so behavioral history is not written to the disk
 cache. The CSP below is why the page's script and styles are separate files rather than inline: with
-`script-src 'self'` there is no `unsafe-inline` anywhere, so an operator id or a device model that
-somehow contained markup still cannot execute — the page also builds every node with `textContent`.
+`script-src 'self'` there is no `unsafe-inline` anywhere, so a user id or a device model that
+somehow contained markup still cannot execute — the page builds every node with `textContent` too.
 
-Mounted only outside production unless `TG_OPERATOR_UI_IN_PRODUCTION=true`, the same posture as
-`/docs`: useful by default where it is useful, an explicit decision where it matters.
+Mounted in every environment: with no credential to configure there is nothing for a flag to gate
+that reaching the port does not already grant.
 """
 
 from __future__ import annotations

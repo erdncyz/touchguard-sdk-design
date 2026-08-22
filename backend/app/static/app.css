@@ -27,13 +27,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 
 .muted { color: var(--muted); }
 
-.sr {
-  position: absolute;
-  width: 1px; height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 /* --- header ------------------------------------------------------------------------------- */
 
 .bar {
@@ -52,8 +45,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 
 .brand strong { letter-spacing: .02em; }
 .brand span { margin-left: .5rem; }
-
-.auth { display: flex; gap: .5rem; align-items: center; }
 
 input, select, button {
   font: inherit;

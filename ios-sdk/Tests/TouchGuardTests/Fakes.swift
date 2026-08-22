@@ -150,3 +150,28 @@ enum Streams {
         return samples
     }
 }
+
+/// A transport that keeps what the SDK actually put on the wire.
+///
+/// An actor rather than a lock because `send` is `async` and the SDK reports from a detached task:
+/// `next()` lets a test await the report instead of sleeping and hoping.
+actor CollectingTransport: TelemetryTransport {
+    private var sent: [TelemetryPayload] = []
+    private var waiting: CheckedContinuation<TelemetryPayload, Never>?
+
+    func send(_ payload: TelemetryPayload) async -> Bool {
+        if let waiter = waiting {
+            waiting = nil
+            waiter.resume(returning: payload)
+        } else {
+            sent.append(payload)
+        }
+        return true
+    }
+
+    /// The next report, awaiting one if none has arrived yet.
+    func next() async -> TelemetryPayload {
+        if !sent.isEmpty { return sent.removeFirst() }
+        return await withCheckedContinuation { waiting = $0 }
+    }
+}

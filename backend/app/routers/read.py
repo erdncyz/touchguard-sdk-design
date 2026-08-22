@@ -5,8 +5,11 @@ behaved like a human or like automation?* — and to feed the integrator's own r
 not a risk engine themselves: nothing here decides anything, because only the integrator knows what
 a `0.73` should cost.
 
-All of them sit behind an operator credential, distinct from the ingest credential. An extracted
-client key must not be able to read anyone's history.
+**They are unauthenticated.** Anyone who can reach this address can read every user's behavioral
+history and issue the one write below (`DELETE /v1/users/{id}`, cascading erasure). That is a
+deliberate deployment choice — the console at `/ui` is meant to open from a URL and nothing else,
+the same posture as self-enrollment — and it means reachability *is* the access control: bind this
+to a network you trust, or put a proxy in front of it.
 
 Everything is ordered and filtered by `received_at`, the server clock. `client_timestamp` is
 returned for inspection (as `clockSkewSeconds`) but never used to sort or window, because it is a
@@ -20,6 +23,7 @@ import binascii
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, select, update
@@ -33,6 +37,8 @@ from ..schemas import (
     DeletionReceipt,
     InstallationDetail,
     InstallationOut,
+    InstallationPage,
+    InstallationSummary,
     ResultOut,
     ScoreBucket,
     SessionDetail,
@@ -42,9 +48,8 @@ from ..schemas import (
     UserOut,
     UserPage,
 )
-from ..security import require_operator
 
-router = APIRouter(tags=["read"], dependencies=[Depends(require_operator)])
+router = APIRouter(tags=["read"])
 
 MAX_LIMIT = 200
 
@@ -138,6 +143,19 @@ def _decode_cursor(cursor: str) -> tuple[datetime, int]:
         raw = base64.urlsafe_b64decode(cursor.encode()).decode()
         stamp, ident = raw.rsplit("|", 1)
         return datetime.fromisoformat(stamp), int(ident)
+    except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="malformed cursor") from exc
+
+
+def _encode_installation_cursor(last_seen: datetime, installation_id: uuid.UUID) -> str:
+    return base64.urlsafe_b64encode(f"{last_seen.isoformat()}|{installation_id}".encode()).decode()
+
+
+def _decode_installation_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode()).decode()
+        stamp, ident = raw.rsplit("|", 1)
+        return datetime.fromisoformat(stamp), uuid.UUID(ident)
     except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="malformed cursor") from exc
 
@@ -297,6 +315,107 @@ def delete_user(external_user_id: str, db: DbSession = Depends(get_db)) -> Delet
 # --------------------------------------------------------------------------------------------
 # Installations and sessions
 # --------------------------------------------------------------------------------------------
+
+
+@router.get(
+    "/installations",
+    response_model=InstallationPage,
+    summary="List installations, including ones with no user attached",
+)
+def list_installations(
+    db: DbSession = Depends(get_db),
+    identity: Literal["any", "anonymous", "identified"] = Query(
+        default="any",
+        description=(
+            "'anonymous' keeps only installations with no user attached — the logged-out traffic "
+            "that cannot appear in /v1/users at all"
+        ),
+    ),
+    classification: Classification | None = Query(
+        default=None, description="only installations with at least one result of this class"
+    ),
+    since: datetime | None = Query(default=None, description="server-side received_at lower bound"),
+    limit: int = Query(default=50, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(default=None),
+) -> InstallationPage:
+    """The fleet by device, not by person.
+
+    `/v1/users` can only show behavior that was attributed to a user id, so a logged-out session is
+    invisible there — not missing, unattributable. This is the list that shows it: an installation
+    keeps reporting after `clearUser()`, with `userId` null, and stays the same row when the same
+    person logs back in.
+    """
+    stmt = select(Installation).order_by(Installation.last_seen_at.desc(), Installation.id.desc())
+
+    if identity == "anonymous":
+        stmt = stmt.where(Installation.user_id.is_(None))
+    elif identity == "identified":
+        stmt = stmt.where(Installation.user_id.is_not(None))
+
+    if classification is not None or since is not None:
+        matching = select(AnalysisResult.installation_id)
+        if classification is not None:
+            matching = matching.where(AnalysisResult.classification == classification)
+        if since is not None:
+            matching = matching.where(AnalysisResult.received_at >= since)
+        stmt = stmt.where(Installation.id.in_(matching.distinct()))
+
+    if cursor is not None:
+        last_seen, last_id = _decode_installation_cursor(cursor)
+        stmt = stmt.where(
+            (Installation.last_seen_at < last_seen)
+            | ((Installation.last_seen_at == last_seen) & (Installation.id < last_id))
+        )
+
+    installations = list(db.scalars(stmt.limit(limit + 1)))
+    has_more = len(installations) > limit
+    installations = installations[:limit]
+    if not installations:
+        return InstallationPage(items=[], nextCursor=None)
+
+    ids = [i.id for i in installations]
+    counts_by_install: dict[uuid.UUID, list[tuple[Classification, int]]] = {}
+    for installation_id, cls, total in db.execute(
+        select(AnalysisResult.installation_id, AnalysisResult.classification, func.count())
+        .where(AnalysisResult.installation_id.in_(ids))
+        .group_by(AnalysisResult.installation_id, AnalysisResult.classification)
+    ):
+        counts_by_install.setdefault(installation_id, []).append((cls, total))
+
+    sessions = dict(
+        db.execute(
+            select(Session.installation_id, func.count())
+            .where(Session.installation_id.in_(ids))
+            .group_by(Session.installation_id)
+        ).all()
+    )
+
+    # One query for the whole page's user ids, rather than one per row.
+    externals = dict(
+        db.execute(
+            select(User.id, User.external_user_id).where(
+                User.id.in_({i.user_id for i in installations if i.user_id is not None})
+            )
+        ).all()
+    )
+
+    items = []
+    for installation in installations:
+        counts = _counts(counts_by_install.get(installation.id, []))
+        items.append(
+            InstallationSummary(
+                **_installation_out(installation, externals.get(installation.user_id)).model_dump(),
+                counts=counts,
+                resultCount=counts.HUMAN + counts.AUTOMATION + counts.UNKNOWN,
+                sessionCount=sessions.get(installation.id, 0),
+            )
+        )
+    next_cursor = (
+        _encode_installation_cursor(installations[-1].last_seen_at, installations[-1].id)
+        if has_more
+        else None
+    )
+    return InstallationPage(items=items, nextCursor=next_cursor)
 
 
 @router.get(

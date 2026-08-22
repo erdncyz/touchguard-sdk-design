@@ -83,7 +83,7 @@ a dismissed window still deallocates.
 | `initialize(_ config: TouchGuardConfig = .init())` | idempotent; one keychain read. Main thread, at launch |
 | `start()` / `stop()` | begin/end observation. `stop()` clears the in-memory history |
 | `setUserId("usr_f298ab029")` | attaches your opaque id; rotates the session if the user changed |
-| `clearUser()` | logout: `userId = nil`, new session, history dropped |
+| `clearUser()` | logout: `userId = nil`, new session, history dropped — reporting continues anonymously |
 | `resetSession()` | new `sessionId`, history cleared, `installationId` preserved |
 | `setContext(.payment)` | labels what the user is doing. Reported; never changes the verdict |
 | `getClassification()` | `.human` / `.automation` / `.unknown` |
@@ -128,7 +128,11 @@ Two traps live here. A logged-in user model is usually the one type in the app t
 e-mail, the display name *and* the access token, all a few characters from the field you want — pick
 the opaque numeric key deliberately. And `clearUser()` on logout is not cosmetic: it starts a new
 session, so the next person on a shared handset does not inherit the previous one's gesture history
-(§82). Anonymous reporting is fully supported — the backend creates no user row for it.
+(§82). Anonymous reporting is fully supported and does not stop: `clearUser()` rotates the session,
+it does not call `stop()`, so the SDK keeps analysing and keeps reporting with `userId` absent. The
+backend creates no user row for that traffic, which is why it appears under Installations in the
+console (`GET /v1/installations?identity=anonymous`) and never under a user — an empty user list after
+logout means "nobody is signed in", not "reporting stopped".
 
 ### What is persisted
 
@@ -227,6 +231,40 @@ credential — see "Provisioning a key at runtime" in [`docs/backend.md`](backen
 The provisioning key stays on your server; the app only ever sees the ingest key minted for its own
 installation.
 
+#### …or with nothing but the base URL
+
+If there is no backend of yours to ask, and the deployment has `TG_SELF_ENROLLMENT_ENABLED=true`, the
+fetch closure can call the collector directly. The app then holds no credential at all and the whole
+client-side configuration is one URL:
+
+```swift
+let keys = KeychainIngestKeyProvider { installationId in
+    var request = URLRequest(url: baseURL
+        .appendingPathComponent("v1/installations/\(installationId)/enroll"))
+    request.httpMethod = "POST"
+    let (data, response) = try await URLSession.shared.data(for: request)
+    // 201 → {"secret": "…"}. 409 means this installation already enrolled (it was revoked or
+    // rotated) and 503 means the deployment has self-enrollment off; neither is worth retrying, so
+    // latch it and stop asking rather than spending a request per report interval.
+    guard (response as? HTTPURLResponse)?.statusCode == 201,
+          let secret = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["secret"]
+              as? String
+    else { throw EnrollmentError.refused }
+    return secret
+}
+```
+
+Use `URLSession` directly rather than your app's API client: a client wired to the UI can raise a
+maintenance modal or a session-expired login sheet, and a background telemetry key fetch must never
+cause a dialog the user did not ask for.
+
+Read "Self-enrollment, when the base URL has to be enough" in
+[`docs/backend.md`](backend.md#self-enrollment-when-the-base-url-has-to-be-enough) before choosing
+this. The short version: the key stays out of the bundle, but an open endpoint cannot tell your app
+from anyone else who can reach it, so a signature no longer proves the sender is a real copy of the
+app. Enrollment is once per installation, so a revoked install stops reporting for good instead of
+re-admitting itself.
+
 What the module handles so an integration does not have to:
 
 | Concern | Behaviour |
@@ -314,6 +352,12 @@ TouchGuard.shared.setTransport(HTTPTelemetryTransport(configuration, keyProvider
 #endif
 ```
 
+The shared key is the shortest path and the one thing here that cannot follow you to production. If
+you would rather wire the rig the same way the shipped app will be wired, drop the `#if DEBUG` and use
+the self-enrollment closure from ["…or with nothing but the base URL"](#or-with-nothing-but-the-base-url)
+instead — compose already sets `TG_SELF_ENROLLMENT_ENABLED=true`, so it works against this rig
+unchanged, and there is then no development-only branch to remember to delete.
+
 Rolling your own instead is a debug-only ~60 lines in the host app: serialize the payload to the shape
 in `shared/schemas/telemetry.schema.json`, then
 
@@ -337,15 +381,36 @@ Three things bite here:
   TouchGuard endpoint and no credential. In production the transport gets a per-installation key
   from the host app's own authenticated backend at runtime.
 
-**4. Watch it.** `open http://<mac-ip>:8000/ui`, connect with the operator key, and the installation
+**4. Watch it.** `open http://<mac-ip>:8000/ui` — there is no key to enter — and the installation
 appears with its device row, sessions, per-signal values and clock skew. Expect `UNKNOWN` for the
 first ten gestures — that is `minimumGestures`, not a failure (§27).
+
+**Or check the whole rig in one command.** `tools/verify_ios_integration.py` runs on the Mac and tests
+the parts that break outside the backend — the API bound to loopback so no device can reach it, a base
+URL left behind by DHCP, ATS, a stale key:
+
+```bash
+python3 tools/verify_ios_integration.py            # preflight: config → reachability → signed round trip
+python3 tools/verify_ios_integration.py --watch     # then touch the app; each new report prints as it lands
+```
+
+It finds the app's `TouchGuardManager.swift` itself (or pass `--app-config`) and reads the base URL,
+key, interval and privacy mode out of it, so the check runs against what the app is actually
+configured to do rather than against a value repeated by hand. Every failure prints a `fix:` line. An
+app that self-enrolls is checked through the endpoint it actually calls: the round trip signs with a
+freshly enrolled key rather than the shared one, and a deployment with enrollment switched off is
+named as the reason nothing will land.
+
+It also runs **negative controls** — a tampered body, a replayed nonce, an old timestamp, an
+undeclared field, an unsigned request must each be refused, and a rotated key must invalidate its
+predecessor. Without them a green run would only prove the backend accepts things, which is not the
+same as verifying signatures. It erases the probe rows it writes (`--skip-cleanup` to keep them).
 
 ## Building and testing this repository
 
 ```bash
 cd ios-sdk
-swift test                                   # 126 tests: engine, platform shell, shared parity, transport
+swift test                                   # 129 tests: engine, platform shell, shared parity, transport
 swift test --filter TouchGuardTransportTests # signing vector, key lifecycle, envelope vs the schema
 swift test --filter VectorParityTests        # the ±0.001 cross-platform contract
 swift test --filter PerformanceTests         # the budget in docs/performance.md
@@ -374,6 +439,8 @@ stored property is touched only inside a `@MainActor` method.
 - **Do not pass an email, phone number or name as `userId`.**
 - **Do not put the provisioning key in the app.** It mints an ingest key for *any* installation id, so
   in a bundle it is a key to the whole fleet. The app calls your backend; your backend holds that key.
+  Self-enrollment is the supported way for an app to get a key without one — an endpoint that mints
+  only for the id in its own path, once, is a different thing from a credential that mints for any id.
 - **Do not ship the shared development ingest key.** It is accepted from any installation, which is the
   opposite of a per-installation credential. The backend refuses it under `TG_ENVIRONMENT=production`,
   but a release build should not contain it in the first place.

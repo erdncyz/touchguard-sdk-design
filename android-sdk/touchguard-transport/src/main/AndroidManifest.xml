@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Zero permissions here as well, INCLUDING android.permission.INTERNET — which this module needs to
+    do its job. That is deliberate: an app that talks to a server already holds INTERNET, and a
+    library manifest is merged into the host's, so declaring it would silently add a permission to
+    apps that had chosen not to have one. An offline app that adds this module by mistake should fail
+    on its own manifest rather than quietly gain network access from a dependency.
+
+    Hosts that do not already declare it need one line in their own manifest:
+        <uses-permission android:name="android.permission.INTERNET" />
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

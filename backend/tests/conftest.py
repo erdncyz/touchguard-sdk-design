@@ -33,7 +33,6 @@ from app.models import Base
 from app.security import (
     HEADER_INSTALLATION,
     HEADER_NONCE,
-    HEADER_OPERATOR,
     HEADER_PROVISIONING,
     HEADER_SIGNATURE,
     HEADER_TIMESTAMP,
@@ -41,8 +40,7 @@ from app.security import (
 )
 
 SHARED_KEY = "test-shared-ingest-key"
-OPERATOR_KEY = "test-operator-key"
-#: Distinct from both of the above, which `Settings` enforces — the privilege separation is the point.
+#: Distinct from the ingest key, which `Settings` enforces — the privilege separation is the point.
 PROVISIONING_KEY = "test-provisioning-key"
 
 
@@ -52,7 +50,11 @@ def make_settings(**overrides: Any) -> Settings:
         "environment": "test",
         "require_https": False,
         "dev_shared_ingest_key": SHARED_KEY,
-        "operator_api_keys": OPERATOR_KEY,
+        # Pinned, not left to the default, because `Settings` also reads the ambient environment: run
+        # inside the compose container — which sets TG_SELF_ENROLLMENT_ENABLED=true — an unpinned
+        # default would make "closed unless enabled" pass on the host and fail in CI, or worse, the
+        # other way round.
+        "self_enrollment_enabled": False,
         "provisioning_api_keys": PROVISIONING_KEY,
         # High enough that no ordinary test trips it; the rate-limit tests lower it explicitly.
         "rate_limit_per_ip_per_minute": 100_000,
@@ -70,7 +72,7 @@ def settings() -> Settings:
 @pytest.fixture
 def app_factory():
     """Build an app around a fresh in-memory database. Yields a callable so a test can build more
-    than one (HTTPS on and off, no operator key) inside a single test function."""
+    than one (HTTPS on and off, no provisioning key) inside a single test function."""
     created: list[TestClient] = []
 
     def factory(settings: Settings | None = None) -> TestClient:
@@ -96,6 +98,21 @@ def client(app_factory, settings: Settings) -> TestClient:
     return app_factory(settings)
 
 
+def endpoints(app) -> dict[str, set[str]]:
+    """Every reachable path mapped to its upper-case HTTP methods.
+
+    Read off `app.openapi()` rather than by walking `app.routes`, which looks like the direct way and
+    is not: current Starlette keeps an included router as a single opaque entry there instead of
+    flattening its routes in, so a loop over `app.routes` finds none of `/v1/...` and a route-table
+    assertion passes by matching nothing. `openapi()` is built for exactly this and is public API. It
+    works even where `openapi_url` is disabled, so the production configuration is inspectable too.
+    """
+    return {
+        path: {method.upper() for method in operations}
+        for path, operations in app.openapi()["paths"].items()
+    }
+
+
 # ------------------------------------------------------------------------------------------------
 # Signed requests
 # ------------------------------------------------------------------------------------------------
@@ -107,7 +124,6 @@ class Api:
 
     client: TestClient
     secret: str = SHARED_KEY
-    operator_key: str = OPERATOR_KEY
     provisioning_key: str = PROVISIONING_KEY
     #: Every nonce this instance has minted, so a test can deliberately reuse one.
     nonces: list[str] = field(default_factory=list)
@@ -156,17 +172,14 @@ class Api:
 
         return self.client.post("/v1/results", content=body, headers=request_headers)
 
-    def get(self, path: str, *, operator: bool = True, **kwargs):
-        headers = dict(kwargs.pop("headers", {}))
-        if operator:
-            headers[HEADER_OPERATOR] = self.operator_key
-        return self.client.get(path, headers=headers, **kwargs)
+    # The read endpoints take no credential, so these are plain pass-throughs — kept as methods so
+    # a test reads the same way whether it writes telemetry or reads it back.
 
-    def delete(self, path: str, *, operator: bool = True, **kwargs):
-        headers = dict(kwargs.pop("headers", {}))
-        if operator:
-            headers[HEADER_OPERATOR] = self.operator_key
-        return self.client.delete(path, headers=headers, **kwargs)
+    def get(self, path: str, **kwargs):
+        return self.client.get(path, **kwargs)
+
+    def delete(self, path: str, **kwargs):
+        return self.client.delete(path, **kwargs)
 
     # --- Provisioning: a different credential, so a different pair of helpers ------------------
 
@@ -182,6 +195,10 @@ class Api:
             f"/v1/installations/{installation_id}/key",
             headers=self._provisioning_headers(key),
         )
+
+    def enroll(self, installation_id: str | uuid.UUID):
+        """Self-enrollment. No credential argument, because the endpoint takes no credential."""
+        return self.client.post(f"/v1/installations/{installation_id}/enroll")
 
     def _provisioning_headers(self, key: str | None | bool) -> dict[str, str]:
         if key is False:
