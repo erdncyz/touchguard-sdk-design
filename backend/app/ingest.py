@@ -142,7 +142,14 @@ def _upsert_installation(
     installation.last_seen_at = now
 
     previously_anonymous = installation.user_id is None
-    if user is not None and installation.user_id != user.id:
+    if user is None:
+        # A report with no userId is a logged-out one: `clearUser()` keeps the installation
+        # reporting, so the row survives, but nobody is signed in on it any more. Leaving the old
+        # pointer here would keep the device listed under a person who has left it, and would hide
+        # it from `/v1/installations?identity=anonymous` — the one list that is supposed to show it.
+        # Sessions and results keep their own attribution, so no history is lost by clearing this.
+        installation.user_id = None
+    elif installation.user_id != user.id:
 
         installation.user_id = user.id
         db.flush()

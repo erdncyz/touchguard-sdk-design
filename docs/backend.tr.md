@@ -284,7 +284,7 @@ Yanıt gövdesi (response body) istemciye hiçbir risk değerlendirmesi taşıma
 | Uç nokta | Döndürür |
 |---|---|
 | `GET /v1/users?classification=&since=&limit=&cursor=` | sınıflandırma başına sayılarla sayfalandırılmış kullanıcılar |
-| `GET /v1/users/{external_user_id}` | kullanıcı özeti + kurulumlar + son oturumlar |
+| `GET /v1/users/{external_user_id}` | kullanıcı özeti + kurulumlar (görüldüğü her cihaz; çıkış yapılmış olanlar dahil, onlar `userId: null` olarak döner) + son oturumlar |
 | `GET /v1/installations?identity=&classification=&since=&limit=&cursor=` | sayılarla sayfalandırılmış kurulumlar; `identity=anonymous` oturumu kapatılmış kurulumları (logged-out installs) izole eder |
 | `GET /v1/installations/{installation_id}` | cihaz beyaz listesi, oturumlar, puan geçmişi |
 | `GET /v1/sessions/{session_id}` | oturum detayı + sonuçları |

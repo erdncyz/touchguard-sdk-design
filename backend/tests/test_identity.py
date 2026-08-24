@@ -96,6 +96,48 @@ def test_a_device_changing_hands_moves_the_installation_and_keeps_the_history(ap
     owners = {r.user_id for r in db_session.scalars(select(AnalysisResult)).all()}
     assert owners == {first.id, second.id}
 
+def test_logout_detaches_the_installation_and_keeps_the_user_history(api, db_session):
+    """`clearUser()` keeps reporting with no userId. The device must stop being listed under the
+    person who left it, while their own rows keep their attribution."""
+    installation_id = uuid.uuid4()
+    api.post(payload(installation_id=installation_id, user_id="user_d", session_id=uuid.uuid4()))
+    api.post(payload(installation_id=installation_id, user_id=None, session_id=uuid.uuid4()))
+
+    user = db_session.scalar(select(User).where(User.external_user_id == "user_d"))
+    installation = db_session.get(Installation, installation_id)
+
+    assert installation.user_id is None
+    assert {r.user_id for r in db_session.scalars(select(AnalysisResult)).all()} == {user.id, None}
+
+    anonymous = api.client.get("/v1/installations", params={"identity": "anonymous"}).json()
+    assert [i["id"] for i in anonymous["items"]] == [str(installation_id)]
+    assert anonymous["items"][0]["userId"] is None
+    identified = api.client.get("/v1/installations", params={"identity": "identified"}).json()
+    assert identified["items"] == []
+
+def test_a_logged_out_device_stays_in_the_users_own_history(api):
+    installation_id = uuid.uuid4()
+    api.post(payload(installation_id=installation_id, user_id="user_e", session_id=uuid.uuid4()))
+    api.post(payload(installation_id=installation_id, user_id=None, session_id=uuid.uuid4()))
+
+    detail = api.client.get("/v1/users/user_e").json()
+    assert [i["id"] for i in detail["installations"]] == [str(installation_id)]
+    assert detail["installations"][0]["userId"] is None
+    assert detail["user"]["installationCount"] == 1
+
+    listed = api.client.get("/v1/users").json()["items"]
+    assert [u["installationCount"] for u in listed] == [1]
+
+def test_logging_back_in_reattaches_the_same_installation(api, db_session):
+    installation_id = uuid.uuid4()
+    api.post(payload(installation_id=installation_id, user_id="user_f", session_id=uuid.uuid4()))
+    api.post(payload(installation_id=installation_id, user_id=None, session_id=uuid.uuid4()))
+    api.post(payload(installation_id=installation_id, user_id="user_f", session_id=uuid.uuid4()))
+
+    user = db_session.scalar(select(User).where(User.external_user_id == "user_f"))
+    assert db_session.get(Installation, installation_id).user_id == user.id
+    assert db_session.scalar(select(func.count()).select_from(Installation)) == 1
+
 def test_a_session_id_cannot_be_grafted_onto_another_installation(api, db_session):
 
     session_id = uuid.uuid4()

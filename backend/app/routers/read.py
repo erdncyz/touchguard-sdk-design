@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from ..config import Settings, get_settings
@@ -260,11 +260,14 @@ def list_users(
     ):
         counts_by_user.setdefault(user_id, []).append((cls, total))
 
+    # Devices the user has been seen on, not devices they are currently signed in on: an
+    # installation drops its user pointer at `clearUser()`, and a logout must not retroactively
+    # make a user look like they never had a device.
     installs = dict(
         db.execute(
-            select(Installation.user_id, func.count())
-            .where(Installation.user_id.in_(ids))
-            .group_by(Installation.user_id)
+            select(Session.user_id, func.count(func.distinct(Session.installation_id)))
+            .where(Session.user_id.in_(ids))
+            .group_by(Session.user_id)
         ).all()
     )
 
@@ -289,10 +292,11 @@ def get_user(
 ) -> UserDetail:
     user = _resolve_user(db, external_user_id)
 
+    seen_on = select(Session.installation_id).where(Session.user_id == user.id).distinct()
     installations = list(
         db.scalars(
             select(Installation)
-            .where(Installation.user_id == user.id)
+            .where(or_(Installation.user_id == user.id, Installation.id.in_(seen_on)))
             .order_by(Installation.last_seen_at.desc())
         )
     )
@@ -318,7 +322,12 @@ def get_user(
             installationCount=len(installations),
             counts=_counts(counts),
         ),
-        installations=[_installation_out(i, user.external_user_id) for i in installations],
+        # `userId` is who is signed in on the device now, so a device this user has since logged
+        # out of appears here with a null one — listed under their history, not under their name.
+        installations=[
+            _installation_out(i, user.external_user_id if i.user_id == user.id else None)
+            for i in installations
+        ],
         recentSessions=_sessions_out(db, sessions, user.external_user_id),
     )
 

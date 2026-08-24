@@ -392,7 +392,7 @@ detected" hands the attacker a free oracle to tune against.
 | Endpoint | Returns |
 |---|---|
 | `GET /v1/users?classification=&since=&limit=&cursor=` | paginated users with counts per classification |
-| `GET /v1/users/{external_user_id}` | user summary + installations + recent sessions |
+| `GET /v1/users/{external_user_id}` | user summary + installations (every device seen, including ones since logged out of, which read back with `userId: null`) + recent sessions |
 | `GET /v1/installations?identity=&classification=&since=&limit=&cursor=` | paginated installations with counts; `identity=anonymous` isolates logged-out installs |
 | `GET /v1/installations/{installation_id}` | device whitelist, sessions, score history |
 | `GET /v1/sessions/{session_id}` | session detail + its results |
