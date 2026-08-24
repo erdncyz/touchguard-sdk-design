@@ -1196,7 +1196,7 @@
       },
       "environment": {
         "availability": "AVAILABLE",
-        "value": 0.0
+        "value": 0.001
       }
     },
     "automationScore": 0.023,

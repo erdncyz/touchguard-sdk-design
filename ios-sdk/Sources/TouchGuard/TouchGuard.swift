@@ -480,7 +480,11 @@ public final class TouchGuard: @unchecked Sendable {
         return payload.userId == userIdValue
     }
 
-    private func contextFlags(_ analysis: AnalysisResult) -> [String: Bool] {
+    /// Internal rather than private so `ContextFlagsWireContractTests` can compare the key set this
+    /// produces against the one `telemetry.schema.json` permits. Those keys go on the wire into an
+    /// `additionalProperties: false` object, so one unrecognised flag is a 400 for every report the
+    /// app sends — worth a test that cannot be satisfied by reading the code.
+    func contextFlags(_ analysis: AnalysisResult) -> [String: Bool] {
         lock.lock()
         let deviceSource = devices
         lock.unlock()

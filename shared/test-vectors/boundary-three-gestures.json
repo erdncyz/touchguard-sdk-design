@@ -122,10 +122,10 @@
       },
       "environment": {
         "availability": "AVAILABLE",
-        "value": 0.0
+        "value": 0.003
       }
     },
-    "automationScore": 0.0,
+    "automationScore": 0.003,
     "confidence": 0.298
   }
 }

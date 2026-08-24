@@ -132,6 +132,6 @@ public data class DetectionConfig(
 
     public companion object {
         public const val SPEC_VERSION: Int = 1
-        public const val MODEL_VERSION: String = "1.2.0"
+        public const val MODEL_VERSION: String = "1.3.0"
     }
 }

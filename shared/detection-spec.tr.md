@@ -2,7 +2,7 @@
 
 *[English](detection-spec.md)*
 
-**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.2.0` · **schemaVersion:** `1`
+**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.3.0` · **schemaVersion:** `1`
 **Durum:** KURAL KOYUCU (NORMATİF). Bu belge, algılama motoru için tek doğruluk kaynağıdır.
 
 Kotlin (`touchguard-core`) ve Swift (`TouchGuardCore`) uygulamaları *bu* belgenin bağımsız portlarıdır (uyarlamalarıdır). Aralarında uyuşmazlık olduğunda, bu belge geçerli sayılır. Platformlar arası denklik (parity), `shared/test-vectors/` tarafından üretilen her sinyalde, `automationScore` üzerinde ve `confidence` üzerinde **±0.001** mutlak toleransla zorunlu kılınmıştır; `classification` tam olarak eşleşmelidir.
@@ -249,19 +249,38 @@ areaCapable     = bu oturumdaki bir noktada, bir örneğin major > 0 veya size >
 ```
 
 Yalnızca gösterilmiş (demonstrated) olan bir yetenek katkıda bulunur; aksi takdirde o terim UNAVAILABLE olur.
-En son `min(historySize, 20)` jest üzerinden değerlendirilir:
+En son `min(historySize, 20)` jest üzerinden değerlendirilir. `A`, o penceredeki mevcut (present) tüm `major` değerleri olsun:
+
+```
+areaQuantum  = A'nın iki farklı değeri arasındaki en küçük kesin pozitif fark
+               (A ikiden az farklı değer içeriyorsa tanımsızdır)
+areaResolved = areaQuantum tanımlıdır ve (max(A) − min(A)) / areaQuantum ≥ 4
+```
 
 | Alt-özellik | Ağırlık | Önkoşul | Formül |
 |---|---|---|---|
 | `pressureFlat` | 0.50 | `pressureCapable` | basınç `sd == 0`'a (tam olarak) sahip olan ≥ 3 örnekli jestlerin oranı, `clamp01(oran / 0.5)` |
 | `pressureCv` | 0.30 | `pressureCapable` | `clamp01(1 − cv(tüm basınçlar) / 0.23)` |
-| `areaFlat` | 0.20 | `areaCapable` | `major` `sd == 0`'a (tam olarak) sahip olan jestlerin oranı, `clamp01(oran / 0.5)` |
+| `areaFlat` | 0.20 | `areaCapable` **ve** `areaResolved` | `major` `sd == 0`'a (tam olarak) sahip olan ≥ 3 `major` örnekli jestlerin oranı, `clamp01(oran / 0.5)` |
+| `areaCv` | 0.20 | `areaCapable` ve `\|A\| ≥ 2` | `clamp01(1 − cv(A) / 0.12)` |
 
 Her iki kapasite de gösterilmemişse, `environment` UNAVAILABLE olur ve 0.10'luk ağırlığı yeniden normalize edilerek yok edilir — basınç donanımı olmayan bir cihaz, tam olarak amaçlandığı gibi tamamen zamanlama, tekrar, yörünge ve koordinat üzerinden puanlanır.
 
+**`areaResolved` normatiftir ve yük taşır (load-bearing).** `areaFlat`, temas alanının bir jest içinde *tam olarak* sabit kalıp kalmadığını sorar ve bu soru yalnızca platform onun değiştiğini raporlayabilecek olsaydı anlamlıdır. Bir iPhone 15 Pro Max üzerinde ölçüldü: gerçek bir parmak için `UITouch.majorRadius`, ≈ 12.1 pt'nin katlarına nicelenmiştir (quantized) — oturumun tamamı yalnızca iki farklı değer üretti, 12.104 ve 24.208, ve `majorRadiusTolerance` tam olarak yarım adım olan 6.052'ydi. Dolayısıyla gerçek bir kaydırma tüm süresi boyunca tek bir adımda oturur ve `sd == 0` **tam olarak** okur; korumasız `areaFlat` gerçek bir el için 1.0'a ulaşıp `environment`'ın tam 0.10'unu kullanıcıyı suçlamanın arkasına koydu. §31 bir cihazı sensörünün kabalığı (coarseness) yüzünden cezalandırmayı yasakladığından, terim artık düzlüğün kanıt sayılabilmesi için pencerede en az beş çözünebilir adım olmasını ister.
+
+**`areaCv` tek başına kaldığında sınırlandırılır (capped).** Jestler arası sabit temas alanı enjekte girdiyi net biçimde ayırır — aynı ölçüm parmak için cv 0.354, tek bir özdeş yarıçap raporlayan XCUITest-enjekte dokunuşlar için 0.0000 verir — ama "her dokunuş için tek bir alan kovası" gerçekten kaba donanımın da davranışıdır ve bu SDK tek bir oturumdan ikisini ayırt edemez. Bu yüzden `areaCv` *tek* mevcut alt-özellik olduğunda `environment` sınırlandırılır:
+
+```
+environment = min(weightedMean(terimler), 0.60)     areaCv tek AVAILABLE alt-özellik olduğunda
+```
+
+0.60, §6.1'in 0.70'lik güçlü-sinyal eşiğinin yapı gereği altındadır. Sabit alan kademeli skoru yükseltebilir ve doğrulayıcı (corroborating) olabilir, ama suçlamak için gereken iki güçlü-sinyal oyundan birini asla kullanamaz ve dolayısıyla kaba sensörlü bir cihazı tek başına asla AUTOMATION kararına dönüştüremez.
+
 `isEmulator` / `isSimulator` ve ham kapasite boolean'ları **yalnızca bağlam (context) bayrakları** olarak raporlanır ve puana hiçbir katkıda bulunmaz. Bir emülatör (emulator) bir bot değil, bir geliştirme ortamıdır (özet belgenin §50'si).
 
-**İnsan referansı:** insan basınç CV'si ≈ 0.23; betiklerde ve HID enjeksiyonunda ≈ 0.
+**İnsan referansı:** insan basınç CV'si ≈ 0.23; betiklerde ve HID enjeksiyonunda ≈ 0. İnsan temas-alanı CV'si, enjekte dokunuşların tam 0.0'ına karşı **donanımda 0.354 ölçüldü**, dolayısıyla 0.12'lik referans gerçek bir ele karşı 2.9× marj bırakır.
+
+Sentetik insan vektörleri gerçek elden *daha dardır* — `major` değerini 9–15 pt aralığından çekerler, bu da CV 0.118–0.158 verir ve en darı (`boundary-three-gestures`, üç dokunuş) referansa değip sıfır olmayan bir `areaCv` puanlar. Bu, ayarlanarak (tuned) gizlenmek yerine belirtilmiştir: `automationScore`'a sonuçlanan katkı 0.003'tür ve gerçekçi olmayan şey referans değil üretecin aralığıdır. Referans donanım ölçümüne dayandırılmıştır.
 
 ## 6. Füzyon → `automationScore`
 
@@ -318,10 +337,10 @@ Yalnızca-dokunuştan (tap-only) oluşan enjekte edilmiş girdi, kademeli (grade
 
 - Farklı hedeflere atılan dokunuşlarda `repetition` **0.0'ın üstüne çıkamaz**. §5.2 dokunuş çiftlerine yalnızca konum (0.25) ve süre (0.20) terimlerini verir; ikisinde de birebir aynı olan iki dokunuş bile `mean(s) = 0.20/0.45 ≈ 0.444`'e ulaşır ki bu 0.55 ofsetinin altındadır. Yani 0.28'lik ağırlığı, yapısal olarak değerlendiremediği bir kanıt üzerinden "insan" oyu verir.
 - Yol (path) jesti olmadığı için `trajectory` UNKNOWN'dır.
-- Kuvvet (force) algılaması olmayan bir cihazda `environment` UNAVAILABLE'dır: `pressureCapable` false'tur ve `areaFlat` tek bir jest içinde üç `major` örneği ister ki iki-örnekli bir dokunuşta bu asla olmaz (§5.5).
+- Kuvvet (force) algılaması olmayan bir cihazda `environment` neredeyse dilsizdir: `pressureCapable` false'tur ve `areaFlat` tek bir jest içinde üç `major` örneği ister ki iki-örnekli bir dokunuşta bu asla olmaz. Yalnızca `areaCv` ayakta kalır ve tek başına kaldığında 0.60'a sınırlandırılır (§5.5) — `0.10 × 0.60 / availableWeight` değerinde ve güçlü-sinyal oyu olmadan. Platform hiç temas yarıçapı raporlamıyorsa sinyal tümüyle UNAVAILABLE olur ve o da kalmaz.
 - `intervalCv`, `intervalQuantization` ve `intervalEntropy`'nin üçü de masum okur, çünkü bir sürücünün (driver) gidiş-dönüş gecikmesi gerçekten düzensizdir. Betik (script) bunun için hiçbir bedel ödemez.
 
-Ayakta kalan tek şey, tehdit modelindeki otomasyon çerçevelerinin (frameworks) açmadığı parmak-basılı-tutma süresidir — §5.1'de `durationCv`'ye en yüksek ağırlığı zaten veren gerekçenin aynısı. Ama ağırlık yeterli değildir: yalnızca `timing`, `repetition` ve `coordinate` mevcutken doygunluğa ulaşmış bir `durationCv` nihai skorun sadece `0.28 × 0.35 / 0.68 = 0.144`'üne erişir. `bot-appium-taps` üzerinde ölçüldüğünde kademeli skor 0.235'tir — `HUMAN` — ve koşu uzadıkça saldırgan için *daha da iyileşir*.
+Ayakta kalan tek şey, tehdit modelindeki otomasyon çerçevelerinin (frameworks) açmadığı parmak-basılı-tutma süresidir — §5.1'de `durationCv`'ye en yüksek ağırlığı zaten veren gerekçenin aynısı. Ama ağırlık yeterli değildir: `trajectory` yokken ve `environment` sınırlandırılmışken doygunluğa ulaşmış bir `durationCv` nihai skorun sadece `0.28 × 0.35 / 0.78 = 0.126`'sına erişir. `bot-appium-taps` üzerinde ölçüldüğünde kademeli skor 0.258'dir — `HUMAN` — ve koşu uzadıkça saldırgan için *daha da iyileşir*.
 
 Bu nedenle, §6.1'den **sonra** ve §6.2'den bağımsız olarak uygulanır:
 
@@ -488,8 +507,11 @@ classification, automationScore, confidence, gestureCount, totalGesturesObserved
 classificationReason,
 signals:    { timing, repetition, trajectory, coordinate, environment } her biri için { value, availability }
 subFeatures: kullanılabilirlikleriyle (availability) birlikte sinyal-başına isimlendirilmiş değerler
-contextFlags: { isEmulator, accessibilityActive, pressureCapable, areaCapable,
-                pressureSynthetic, contactAreaZero }
+contextFlags: { isEmulator, accessibilityActive, pressureCapable, areaCapable, areaResolved }
+              — bu küme aynı zamanda iletilir (§10) ve `additionalProperties: false` olan bir
+                nesneye girer; dolayısıyla buraya `telemetry.schema.json`'a eklemeden bir anahtar
+                eklemek her raporu reddettirir. İki portun da bu iki kümenin uyuştuğunu doğrulaması
+                gerekir.
 config, modelVersion, specVersion
 ```
 
@@ -537,7 +559,9 @@ Aynı motor, aynı sabitler, otomasyon senaryoları (scenarios) üzerinden çal�
 
 `bot-jittered-taps`, `modelVersion` 1.2.0'a kadar 0.730'da **bilinen bir ıskalamaydı (miss)**. Koordinatları rastgeleleştirir (randomises) ve o kadar iyi uyur (sleeps) ki yalnızca `repetition` doygunluğa ulaşır; 0.730'a inmek için `automationThreshold`'u düşürmek `fp-metronomic-human` ve `fp-fast-human-tapper`'ı sınıra yaklaştıracaktı ki §48 bunu yasaklar. §6.3 onu bir eşiğe dokunmadan yakalar, çünkü hiç rastgeleleştirmediği nicelik basma süresiydi.
 
-`bot-appium-taps`, §6.3'ün kendisi için yazıldığı vektördür ve sabitlenmiş (pinned) olmasının nedeni şudur: `timing` 0.505, `repetition` 0.0, `coordinate` 0.0, `trajectory` UNKNOWN ve `environment` UNAVAILABLE okur — `strongSignalCount` **sıfırdır**, yani hem kademeli yol hem §6.1 kapısı "insan" der. Gelecekteki bir değişiklik bu vektörü kademeli skordan geçirirse, geçersiz kılma test edilmiyor demektir.
+`bot-appium-taps`, §6.3'ün kendisi için yazıldığı vektördür ve sabitlenmiş (pinned) olmasının nedeni şudur: `timing` 0.505, `repetition` 0.0, `coordinate` 0.0, `trajectory` UNKNOWN ve `environment` 0.600 okur — bu son değer tek mevcut alt-özelliği olan `areaCv`'nin sınırıdır. `strongSignalCount` **sıfırdır**, yani 0.258'lik bir ham skorda hem kademeli yol hem §6.1 kapısı hâlâ "insan" der. Gelecekteki bir değişiklik bu vektörü kademeli skordan geçirirse, geçersiz kılma test edilmiyor demektir.
+
+`fp-quantized-area-device` ve `fp-single-area-bucket-device`, §5.5 alan korumasının iki yarısını sabitler ve ikisi de aynı ölçülen cihaza göre modellenmiştir. İlki kaba donanımdaki gerçek bir eldir: korumasızken `areaFlat` 0.9'a ulaşır ve `environment`'ı kullanıcının aleyhine 0.45'e sürer; `areaResolved` ile 0.000'dır. İkincisi tek alan kovalı donanımdaki gerçek bir eldir ve yalnızca alandan enjeksiyondan ayırt edilemez: sınırlandırılmamışken 0.950 okur — güçlü bir sinyal, ki §6.1 yalnızca iki tane ister — ve sınır onu 0.600'de tutar.
 
 ## Ek C — referans materyali
 

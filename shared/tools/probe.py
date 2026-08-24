@@ -28,6 +28,8 @@ CASES = [
     ("fp-game-player",         sc.human_swipes_only(14, 30, flick=True),1440, 3120, False),
     ("fp-repeated-scrolling",  sc.repeated_scrolling(),                 1440, 3120, False),
     ("fp-no-pressure-device",  sc.human_mixed(seed=777),                1440, 3120, False),
+    ("fp-quantized-area",      sc.quantized_area_device(),               1440, 3120, False),
+    ("fp-single-area-bucket",  sc.single_area_bucket_device(),           1440, 3120, False),
     ("fp-sparse-sampling",     sc.human_swipes_only(15, 20, n_samples=3),1440, 3120, False),
     ("availability-no-screen", sc.human_mixed(seed=99),                    0,    0, False),
     ("boundary-2-taps",        sc.human_taps_only(16, 2),               1440, 3120, False),

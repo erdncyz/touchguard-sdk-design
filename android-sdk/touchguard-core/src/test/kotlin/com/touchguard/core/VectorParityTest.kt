@@ -52,7 +52,7 @@ class VectorParityTest {
 
     @Test
     fun `all vectors are present`() {
-        assertEquals("vector count changed; regenerate or update the suite", 22, vectors().size)
+        assertEquals("vector count changed; regenerate or update the suite", 24, vectors().size)
     }
 
     @Test

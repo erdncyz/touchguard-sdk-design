@@ -263,6 +263,7 @@ Per touch sample on the UI thread: **0.036 µs** (Android) / **0.041 µs** (iOS)
 | [`docs/detection.md`](docs/detection.md) · [`shared/detection-spec.md`](shared/detection-spec.md) | how the five signals work · every formula and threshold |
 | [`docs/privacy.md`](docs/privacy.md) · [`docs/threat-model.md`](docs/threat-model.md) | what is never collected · 13 threats and their limits |
 | [`docs/architecture.md`](docs/architecture.md) · [`docs/performance.md`](docs/performance.md) · [`docs/hardening.md`](docs/hardening.md) | layers and data flow · measured cost · security review |
+| [`docs/measurement-harness.md`](docs/measurement-harness.md) | driving a real iPhone with injected taps and reading what UIKit reported |
 
 Building and testing this repository from source: [`docs/android.md`](docs/android.md#building-and-testing-this-repository)
 and [`docs/ios.md`](docs/ios.md).

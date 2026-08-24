@@ -384,6 +384,55 @@ def repeated_scrolling(seed: int = 2468, n: int = 22) -> List[Sample]:
         t += duration + rng.between(0.25, 1.10)
     return out
 
+AREA_STEP = 12.104
+
+def _requantize_area(samples: List[Sample], buckets: int) -> List[Sample]:
+    """Re-report every contact radius on a coarse grid, the way real hardware does.
+
+    Measured on an iPhone 15 Pro Max: `UITouch.majorRadius` for a real finger only ever took the
+    values 12.104 and 24.208 -- multiples of one step, with `majorRadiusTolerance` 6.052, exactly
+    half of it. A genuine swipe therefore holds one value for its whole duration, which is why
+    `areaFlat` needs the `areaResolved` gate (spec 5.5). `buckets == 1` is the harsher hardware
+    that reports a single radius for every touch there is.
+    """
+    out: List[Sample] = []
+    gesture = -1
+    for s in samples:
+        if s.phase == DOWN:
+            gesture += 1
+        if s.major is None:
+            out.append(s)
+            continue
+        # The bucket is fixed for the whole gesture -- that is the part that matters. Two of every
+        # three gestures land on the lower step, which reproduces the measured area CV of 0.354.
+        step = 1 if buckets == 1 else 1 + (0 if gesture % 3 else 1) % buckets
+        out.append(Sample(s.pointerId, s.phase, s.t, s.x, s.y, s.pressure, s.size,
+                          _round6(step * AREA_STEP), s.minor, s.toolType, s.scroll))
+    return out
+
+def _strip_force(samples: List[Sample]) -> List[Sample]:
+    """No force sensor: `pressure` is absent, exactly as `maximumPossibleForce == 0` reports."""
+    return [Sample(s.pointerId, s.phase, s.t, s.x, s.y, None, None, s.major, s.minor,
+                   s.toolType, s.scroll) for s in samples]
+
+def quantized_area_device(seed: int = 606, buckets: int = 2) -> List[Sample]:
+    """A human on the measured hardware: no force sensor, contact area on a coarse grid.
+
+    Both halves matter. Without force, the area terms are the *only* terms, so nothing dilutes
+    them -- which is how an unguarded `areaFlat` reached 1.0 for a real hand on the measured
+    iPhone and pointed the whole 0.10 of `environment` at the user.
+    """
+    return _requantize_area(_strip_force(human_mixed(seed=seed)), buckets)
+
+def single_area_bucket_device(seed: int = 707) -> List[Sample]:
+    """A human on hardware with one area bucket and no force sensing.
+
+    Every genuine touch reports the same radius, so `areaCv` reads exactly 1.0 -- the same
+    reading injected input produces. The two are indistinguishable from area alone, which is
+    why spec 5.5 caps `environment` at 0.60 when `areaCv` stands by itself.
+    """
+    return _requantize_area(_strip_force(human_mixed(seed=seed)), buckets=1)
+
 def cancelled_gestures(seed: int = 31337, n: int = 12) -> List[Sample]:
     """Gestures torn down by CANCEL (scroll takeover, phone call). Must be excluded."""
     rng = Rng(seed)

@@ -243,6 +243,7 @@ UI iş parçacığında dokunma örneği başına: **0.036 µs** (Android) / **0
 | [`docs/detection.md`](docs/detection.md) · [`shared/detection-spec.md`](shared/detection-spec.md) | beş sinyal nasıl çalışır · her formül ve eşik |
 | [`docs/privacy.md`](docs/privacy.md) · [`docs/threat-model.md`](docs/threat-model.md) | asla toplanmayanlar · 13 tehdit ve sınırları |
 | [`docs/architecture.md`](docs/architecture.md) · [`docs/performance.md`](docs/performance.md) · [`docs/hardening.md`](docs/hardening.md) | katmanlar ve veri akışı · ölçülen maliyet · güvenlik incelemesi |
+| [`docs/measurement-harness.tr.md`](docs/measurement-harness.tr.md) | gerçek bir iPhone'u enjekte dokunuşlarla sürmek ve UIKit'in ne bildirdiğini okumak |
 
 Bu deponun kaynaktan derlenmesi ve test edilmesi:
 [`docs/android.md`](docs/android.md#building-and-testing-this-repository) ve

@@ -113,6 +113,21 @@ VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
      "environment signal must become UNAVAILABLE and renormalize away (spec section 4).",
      W, H, _strip_pressure(sc.human_mixed(seed=777)), {}),
 
+    ("fp-quantized-area-device", "false-positive-guard",
+     "Human gestures on hardware that reports contact area on a coarse grid -- modelled from an "
+     "iPhone 15 Pro Max, where a real finger only ever produced the radii 12.104 and 24.208. A "
+     "genuine swipe holds one value for its whole duration, so an unguarded areaFlat reads 1.0 "
+     "and puts the whole environment weight behind accusing the user. The areaResolved gate in "
+     "spec section 5.5 is what this vector pins.",
+     W, H, sc.quantized_area_device(), {}),
+
+    ("fp-single-area-bucket-device", "false-positive-guard",
+     "Human gestures on hardware with one area bucket and no force sensing: every touch reports "
+     "the same radius, so areaCv reads exactly 1.0 -- identical to injected input, and "
+     "indistinguishable from it by area alone. Pins the 0.60 cap that keeps areaCv from ever "
+     "casting a strong-signal vote (spec section 5.5).",
+     W, H, sc.single_area_bucket_device(), {}),
+
     ("fp-sparse-sampling", "false-positive-guard",
      "Human swipes delivered as only 3 samples each, as happens when Android coalesces MOVE "
      "events under load. Trajectory features must become UNAVAILABLE rather than reading the "

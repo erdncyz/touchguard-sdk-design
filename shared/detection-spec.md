@@ -1,6 +1,6 @@
 # TouchGuard Detection Specification
 
-**Spec version:** 1 · **modelVersion:** `1.2.0` · **schemaVersion:** `1`
+**Spec version:** 1 · **modelVersion:** `1.3.0` · **schemaVersion:** `1`
 **Status:** NORMATIVE. This document is the single source of truth for the detection engine.
 
 The Kotlin (`touchguard-core`) and Swift (`TouchGuardCore`) implementations are independent
@@ -351,23 +351,65 @@ areaCapable     = at some point this session, some sample had major > 0 or size 
 ```
 
 Only a capability that has been demonstrated contributes; otherwise that term is UNAVAILABLE.
-Evaluated over the last `min(historySize, 20)` gestures:
+Evaluated over the last `min(historySize, 20)` gestures. Let `A` be every present `major` value
+in that window:
+
+```
+areaQuantum  = smallest strictly positive difference between two distinct values of A
+               (undefined when A holds fewer than 2 distinct values)
+areaResolved = areaQuantum is defined and (max(A) − min(A)) / areaQuantum ≥ 4
+```
 
 | Sub-feature | Weight | Precondition | Formula |
 |---|---|---|---|
 | `pressureFlat` | 0.50 | `pressureCapable` | fraction of gestures with ≥ 3 samples whose pressure `sd == 0` exactly, `clamp01(fraction / 0.5)` |
 | `pressureCv` | 0.30 | `pressureCapable` | `clamp01(1 − cv(all pressures) / 0.23)` |
-| `areaFlat` | 0.20 | `areaCapable` | fraction of gestures whose `major` `sd == 0` exactly, `clamp01(fraction / 0.5)` |
+| `areaFlat` | 0.20 | `areaCapable` **and** `areaResolved` | fraction of gestures with ≥ 3 `major` samples whose `major` `sd == 0` exactly, `clamp01(fraction / 0.5)` |
+| `areaCv` | 0.20 | `areaCapable` and `\|A\| ≥ 2` | `clamp01(1 − cv(A) / 0.12)` |
 
 If neither capability is demonstrated, `environment` is UNAVAILABLE and its 0.10 renormalizes
 away — a device with no pressure hardware is scored purely on timing, repetition, trajectory
 and coordinates, exactly as intended.
 
+**`areaResolved` is normative and load-bearing.** `areaFlat` asks whether the contact patch was
+*exactly* constant within a gesture, and that question is only meaningful if the platform could
+have reported it changing. Measured on an iPhone 15 Pro Max, `UITouch.majorRadius` for a real
+finger is quantized to multiples of ≈ 12.1 pt — the whole session produced two distinct values,
+12.104 and 24.208, with `majorRadiusTolerance` 6.052, exactly half a step. A genuine swipe
+therefore sits on one step for its whole duration and `sd == 0` **exactly**, so unguarded
+`areaFlat` reached 1.0 for a real hand and put the full 0.10 of `environment` behind an
+accusation of the user. §31 forbids penalising a device for the coarseness of its sensor, so the
+term now requires the window to contain at least five resolvable steps before flatness counts as
+evidence at all.
+
+**`areaCv` is capped when it stands alone.** Constant contact area across gestures separates
+injected input cleanly — the same measurement gives cv 0.354 for a finger and 0.0000 for
+XCUITest-injected taps, which all report one identical radius — but "one area bucket for every
+touch" is also how genuinely coarse hardware behaves, and this SDK cannot tell those apart from
+one session. So when `areaCv` is the *only* available sub-feature, `environment` is capped:
+
+```
+environment = min(weightedMean(terms), 0.60)     when areaCv is the only AVAILABLE sub-feature
+```
+
+0.60 is below the 0.70 strong-signal threshold of §6.1 by construction. Constant area can raise
+the graded score and it can corroborate, but it can never cast one of the two strong-signal
+votes needed to accuse, and therefore can never on its own turn a coarse-sensor device into an
+AUTOMATION verdict.
+
 `isEmulator` / `isSimulator` and the raw capability booleans are reported as **context flags
 only** and contribute nothing to the score. An emulator is a development environment, not a
 bot (§50 of the brief).
 
-**Human anchor:** human pressure CV ≈ 0.23; scripts and HID injection ≈ 0.
+**Human anchor:** human pressure CV ≈ 0.23; scripts and HID injection ≈ 0. Human contact-area CV
+is **0.354 measured on hardware** against exactly 0.0 for injected taps, so the 0.12 reference
+leaves a 2.9× margin against a real hand.
+
+The synthetic human vectors are *tighter* than the real hand — they draw `major` from a 9–15 pt
+range, giving CV 0.118–0.158, and the narrowest of them (`boundary-three-gestures`, three taps)
+therefore brushes the reference and scores a non-zero `areaCv`. That is stated rather than tuned
+away: the resulting contribution to `automationScore` is 0.003, and the generator's range, not
+the reference, is what is unrealistic. The reference is anchored to the hardware measurement.
 
 ## 6. Fusion → `automationScore`
 
@@ -446,18 +488,20 @@ Tap-only injected input defeats every graded signal at once, and not by accident
   `mean(s) = 0.20/0.45 ≈ 0.444`, below the 0.55 offset. Its 0.28 of weight votes "human" on
   evidence it structurally cannot assess.
 - `trajectory` is UNKNOWN — there are no path gestures.
-- `environment` is UNAVAILABLE on a device without force sensing: `pressureCapable` is false,
+- `environment` is nearly mute on a device without force sensing: `pressureCapable` is false,
   and `areaFlat` needs three `major` samples inside one gesture, which a two-sample tap never
-  has (§5.5).
+  has. Only `areaCv` survives, and standing alone it is capped at 0.60 (§5.5) — worth
+  `0.10 × 0.60 / availableWeight` and no strong-signal vote. If the platform reports no contact
+  radius at all, the signal is UNAVAILABLE outright and even that is gone.
 - `intervalCv`, `intervalQuantization` and `intervalEntropy` all read innocent, because a
   driver's round-trip latency is genuinely irregular. The script pays nothing for this.
 
 What survives is the finger-down duration, which the automation frameworks in the threat model
 do not expose — the same reasoning that already gives `durationCv` the heaviest weight in
-§5.1. But weight is not enough: with only `timing`, `repetition` and `coordinate` available, a
-saturated `durationCv` reaches just `0.28 × 0.35 / 0.68 = 0.144` of the final score. Measured
-on `bot-appium-taps`, the graded score is 0.235 — `HUMAN`, and it gets *better* for the
-attacker as the run grows longer.
+§5.1. But weight is not enough: with `trajectory` gone and `environment` capped, a saturated
+`durationCv` reaches just `0.28 × 0.35 / 0.78 = 0.126` of the final score. Measured on
+`bot-appium-taps`, the graded score is 0.258 — `HUMAN`, and it gets *better* for the attacker as
+the run grows longer.
 
 So, applied **after** §6.1 and independently of §6.2:
 
@@ -699,8 +743,10 @@ classification, automationScore, confidence, gestureCount, totalGesturesObserved
 classificationReason,
 signals:    { timing, repetition, trajectory, coordinate, environment } each { value, availability }
 subFeatures: per-signal named values with availability
-contextFlags: { isEmulator, accessibilityActive, pressureCapable, areaCapable,
-                pressureSynthetic, contactAreaZero }
+contextFlags: { isEmulator, accessibilityActive, pressureCapable, areaCapable, areaResolved }
+              — this set is also transmitted (§10) into an `additionalProperties: false` object,
+                so adding a key here without adding it to `telemetry.schema.json` rejects every
+                report. Both ports assert the two sets agree.
 config, modelVersion, specVersion
 ```
 
@@ -767,9 +813,17 @@ without touching a threshold, because the quantity it never randomised was the p
 
 `bot-appium-taps` is the vector §6.3 was written for, and the reason it is pinned: its
 `timing` reads 0.505, `repetition` 0.0, `coordinate` 0.0, `trajectory` UNKNOWN and
-`environment` UNAVAILABLE — `strongSignalCount` is **zero**, so the graded path and the §6.1
-gate both say "human". If a future change makes this vector pass through the graded score, the
-override has stopped being tested.
+`environment` 0.600 — the `areaCv` cap, its only available sub-feature. `strongSignalCount` is
+**zero**, so the graded path and the §6.1 gate both still say "human" at a raw 0.258. If a
+future change makes this vector pass through the graded score, the override has stopped being
+tested.
+
+`fp-quantized-area-device` and `fp-single-area-bucket-device` pin the two halves of the §5.5 area
+guard, both modelled on the same measured handset. The first is a real hand on coarse hardware:
+ungated, `areaFlat` reaches 0.9 and drives `environment` to 0.45 against the user; with
+`areaResolved` it is 0.000. The second is a real hand on hardware with a single area bucket,
+which is indistinguishable from injection by area alone: uncapped it reads 0.950 — a strong
+signal, and §6.1 needs only two — and the cap holds it at 0.600.
 
 ## Appendix C — reference material
 

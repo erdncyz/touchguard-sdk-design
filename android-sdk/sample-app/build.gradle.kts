@@ -17,6 +17,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        // For the measurement harness only (`tools/measure_android_touches.sh`). The sample app
+        // itself ships nothing from androidTest.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -64,4 +67,12 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+
+    // The measurement harness. UIAutomator rather than Espresso deliberately: Appium's Android
+    // driver injects through UiAutomation exactly as this does, so the events these tests produce
+    // reach the app on the same path a real automation suite's do. Espresso would dispatch into the
+    // view hierarchy instead and measure something the SDK will never see in the field.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

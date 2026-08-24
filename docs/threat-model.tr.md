@@ -231,8 +231,10 @@ Aynı geçersiz kılma, hiçbir şeyi titretmeyen (jitter) çerçeve-güdümlü 
 gerçek bir uygulamayı süren Appium, XCUITest, UIAutomator. Bu durum titreşimli bir bottan *daha
 zordur*, daha kolay değil: dokunuşlar farklı kontrollere indiği için `repetition` yapısal olarak
 0.0'a sabitlenir, aralıklar gerçek WebDriver gidiş-dönüş gecikmesidir, yol (path) olmadığı için
-`trajectory` UNKNOWN'dır ve kuvvet okuması olmayan iki-örnekli bir dokunuş `environment`'ı
-UNAVAILABLE bırakır. Kademeli skoru 0.235'tir — HUMAN — ve koşu uzadıkça saldırgan için *iyileşir*.
+`trajectory` UNKNOWN'dır ve kuvvet okuması olmayan iki-örnekli bir dokunuş `environment`'a yalnızca
+`areaCv`'yi bırakır — tek başına kaldığında 0.600'e sınırlandırılmış hâlde (§5.5), yani hiçbir
+güçlü-sinyal oyu kullanmaz. Kademeli skoru 0.258'tir — HUMAN — ve koşu uzadıkça saldırgan için
+*iyileşir*.
 `bot-appium-taps` bunu `strongSignalCount == 0` ile 0.900'e sabitler; bu da yakalayanın ağırlıklı
 ortalama değil, geçersiz kılma olduğunun kanıtıdır.
 

@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 SPEC_VERSION = 1
-MODEL_VERSION = "1.2.0"
+MODEL_VERSION = "1.3.0"
 
 DEFAULT_CONFIG: Dict[str, object] = {
     "minimumGestures": 3,
@@ -606,6 +606,24 @@ def signal_coordinate(gestures: Sequence[Gesture], spatial_ok: bool,
 PRESSURE_CV_REF = 0.23
 FLAT_FRACTION_REF = 0.50
 ENV_WINDOW = 20
+AREA_CV_REF = 0.12
+AREA_RESOLVED_STEPS = 4.0
+AREA_ONLY_ENV_CAP = 0.60
+
+def area_resolved(values: Sequence[float]) -> bool:
+    """Whether the platform's contact-area reporting is fine-grained enough for `areaFlat`.
+
+    A constant radius within one gesture is only evidence of injection if a changing radius
+    could have been reported. Measured hardware quantizes `majorRadius` to ~12.1 pt, so a real
+    finger swipe sits on one step and reads `sd == 0` exactly (spec 5.5).
+    """
+    distinct = sorted(set(values))
+    if len(distinct) < 2:
+        return False
+    quantum = min(b - a for a, b in zip(distinct, distinct[1:]) if b > a)
+    if quantum <= 0.0:
+        return False
+    return (distinct[-1] - distinct[0]) / quantum >= AREA_RESOLVED_STEPS
 
 def signal_environment(gestures: Sequence[Gesture]) -> Tuple[Optional[float], str, Dict[str, object]]:
     detail: Dict[str, object] = {}
@@ -649,23 +667,37 @@ def signal_environment(gestures: Sequence[Gesture]) -> Tuple[Optional[float], st
             terms.append((0.30, clamp01(1.0 - c / PRESSURE_CV_REF)))
             detail["pressureCv"] = c
 
+    area_only = False
     if area_capable:
-        flat, considered = 0, 0
-        for g in window:
-            ms = [m for m in g.majors if m is not None]
-            if len(ms) >= 3:
-                considered += 1
-                s = sd(ms)
-                if s is not None and s == 0.0:
-                    flat += 1
-        if considered > 0:
-            frac = flat / considered
-            terms.append((0.20, clamp01(frac / FLAT_FRACTION_REF)))
-            detail["areaFlatFraction"] = frac
+        all_m = [m for g in window for m in g.majors if m is not None]
+        resolved = area_resolved(all_m)
+        detail["areaResolved"] = resolved
+        if resolved:
+            flat, considered = 0, 0
+            for g in window:
+                ms = [m for m in g.majors if m is not None]
+                if len(ms) >= 3:
+                    considered += 1
+                    s = sd(ms)
+                    if s is not None and s == 0.0:
+                        flat += 1
+            if considered > 0:
+                frac = flat / considered
+                terms.append((0.20, clamp01(frac / FLAT_FRACTION_REF)))
+                detail["areaFlatFraction"] = frac
+        c = cv(all_m)
+        if c is not None:
+            area_only = not terms
+            terms.append((0.20, clamp01(1.0 - c / AREA_CV_REF)))
+            detail["areaCv"] = c
 
     value = weighted_mean(terms)
     if value is None:
         return None, UNAVAILABLE, detail
+    # Constant contact area separates injected input, but it is also how coarse hardware behaves.
+    # Alone it may corroborate; it may never cast a strong-signal vote (spec 5.5).
+    if area_only:
+        value = min(value, AREA_ONLY_ENV_CAP)
     return value, AVAILABLE, detail
 
 @dataclass

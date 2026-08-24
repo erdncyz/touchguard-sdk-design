@@ -245,6 +245,8 @@ for (name, signal) in s.signals { print("\(name) = \(signal.value as Any) (\(sig
 
 `ios-sdk/ExampleApp`, tüm bunları canlı olarak gösteren bir SwiftUI panosudur (dashboard) — karar, puan, güven, her bir sinyal ve kullanılabilirliği (availability), hareket türü sayıları — ve kendi hareketlerinizin (gestures) nasıl puanlandığını görmenin en hızlı yoludur.
 
+Bir otomasyon koşumunu (harness) o panoya yönlendirip ürettiği ham `UITouch` değerlerini okumak için — basma süreleri, dokunuş-içi örnek sayıları, temas yarıçapı, kuvvet yeteneği — `tools/measure_ios_touches.sh` betiğini çalıştırın. Betik, bağlı bir cihazdaki uygulamayı XCUITest üzerinden enjekte dokunuşlarla sürer (Appium'un iOS sürücüsünün kullandığı mekanizmanın aynısı) ve elle dokunulmuş bir referansa karşı karşılaştırmayı yazdırır. Bkz. [`docs/measurement-harness.tr.md`](measurement-harness.tr.md).
+
 ## Yerel arka uca (backend) karşı gerçek bir cihazda test etme
 
 Motor bir dizüstü bilgisayarda (aşağıda) tam olarak doğrulanmıştır (verified), ancak *toplayıcı (collector)* doğrulanmamıştır: gerçek bir telefon (handset); gerçek parmak basıncının, temas alanının (contact area), yenileme hızının (refresh rate) ve dokunma ritminin (touch cadence) var olduğu tek yerdir. Bu, bunun için olan döngüdür.

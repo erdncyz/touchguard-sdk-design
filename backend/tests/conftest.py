@@ -259,6 +259,10 @@ def balanced_payload(**kwargs: Any) -> dict:
             "accessibilityActive": False,
             "pressureCapable": True,
             "areaCapable": True,
+            # Every flag the SDKs actually emit: `ContextFlagsIn` is extra="forbid",
+            # so a flag added to a signal detail and not to the schema 400s every
+            # report the app sends. `areaResolved` did exactly that in 1.3.0.
+            "areaResolved": True,
         },
     )
     return body

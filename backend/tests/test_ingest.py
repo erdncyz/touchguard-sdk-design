@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import uuid
+from pathlib import Path
 
 from sqlalchemy import func, select
 
 from app.models import AnalysisResult, Installation, Session, User
+from app.schemas import ContextFlagsIn
 
 from .conftest import balanced_payload, make_settings, payload
 
@@ -204,3 +206,21 @@ def test_responses_are_not_cacheable(api):
     response = api.post(payload())
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
+
+def test_the_context_flag_model_matches_the_shared_schema_exactly():
+    """`ContextFlagsIn` and `telemetry.schema.json` have to name the same flags.
+
+    This is the one part of the envelope whose keys are chosen by the detection engine rather than
+    declared by a type: the SDKs copy every boolean the `environment` signal produced into
+    `contextFlags`. Both this model and the schema forbid unknown properties, so a flag present in
+    one and missing from the other rejects *every* report from *every* install — which is exactly
+    what `areaResolved` did when it shipped in model version 1.3.0. The SDKs assert their own half of
+    this contract (`ContextFlagsWireContractTests` / `ContextFlagsWireContractTest`); this asserts
+    that the server's copy of the list has not drifted from the schema both sides read.
+    """
+    schema = json.loads(
+        (Path(__file__).resolve().parents[2] / "shared/schemas/telemetry.schema.json").read_text()
+    )
+    declared = set(schema["properties"]["contextFlags"]["properties"])
+    assert schema["properties"]["contextFlags"]["additionalProperties"] is False
+    assert set(ContextFlagsIn.model_fields) == declared

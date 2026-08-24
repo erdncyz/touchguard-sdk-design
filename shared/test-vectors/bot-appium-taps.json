@@ -226,10 +226,11 @@
         "value": 0.0
       },
       "environment": {
-        "availability": "UNAVAILABLE"
+        "availability": "AVAILABLE",
+        "value": 0.6
       }
     },
     "automationScore": 0.9,
-    "confidence": 0.764
+    "confidence": 0.784
   }
 }

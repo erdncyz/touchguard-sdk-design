@@ -286,6 +286,13 @@ The sample app (`android-sdk/sample-app`) is a live dashboard of all of this: ve
 confidence, every signal with its availability, and gesture-type counts, updating as you touch the
 screen. It is the fastest way to see what your own gestures score.
 
+Its top card is the measurement harness: a tap target, a `Reset (finger)` button and a live dump of
+the raw `MotionEvent` values behind the verdict — hold times, samples per tap, `touchMajor` and the
+step size the panel actually reports it on. `tools/measure_android_touches.sh` injects the same taps
+through UIAutomator, which is the mechanism Appium's Android driver uses, and prints the same block
+for comparison. See [`docs/measurement-harness.md`](measurement-harness.md); the Android leg has not
+been run on hardware yet, and `areaResolved`'s step threshold is calibrated on an iPhone until it is.
+
 ## Building and testing this repository
 
 There is no standalone JDK on the reference machine, so the build uses Android Studio's bundled

@@ -414,6 +414,32 @@ internal object SignalExtractor {
     const val W_PRESSURE_FLAT = 0.50
     const val W_PRESSURE_CV = 0.30
     const val W_AREA_FLAT = 0.20
+    const val W_AREA_CV = 0.20
+    const val AREA_CV_REF = 0.12
+    const val AREA_RESOLVED_STEPS = 4.0
+    const val AREA_ONLY_ENV_CAP = 0.60
+
+    /**
+     * Whether the platform's contact-area reporting is fine-grained enough for `areaFlat`.
+     *
+     * A radius that stayed *exactly* constant through a gesture is only evidence of injection if a
+     * changing radius could have been reported at all. Measured on an iPhone 15 Pro Max,
+     * `UITouch.majorRadius` for a real finger only ever took two values — 12.104 and 24.208,
+     * multiples of one ~12.1 pt step, with `majorRadiusTolerance` 6.052, exactly half of it. A
+     * genuine swipe therefore sits on one step for its whole duration and reads `sd == 0` exactly.
+     * Unguarded, that pointed the full weight of `environment` at a real hand.
+     */
+    fun areaResolved(values: List<Double>): Boolean {
+        val distinct = values.toSortedSet().toList()
+        if (distinct.size < 2) return false
+        var quantum = Double.POSITIVE_INFINITY
+        for (i in 1 until distinct.size) {
+            val step = distinct[i] - distinct[i - 1]
+            if (step > 0.0 && step < quantum) quantum = step
+        }
+        if (!quantum.isFinite() || quantum <= 0.0) return false
+        return (distinct[distinct.size - 1] - distinct[0]) / quantum >= AREA_RESOLVED_STEPS
+    }
 
     /**
      * Flat pressure and zero contact area indicate injected input — but only if the device can
@@ -444,7 +470,7 @@ internal object SignalExtractor {
         if (!pressureCapable && !areaCapable) return SignalValue.unavailable
 
         val window = gestures.takeLast(ENV_WINDOW)
-        val terms = ArrayList<Term>(3)
+        val terms = ArrayList<Term>(4)
 
         if (pressureCapable) {
             var flat = 0
@@ -471,26 +497,43 @@ internal object SignalExtractor {
             }
         }
 
+        var areaOnly = false
         if (areaCapable) {
-            var flat = 0
-            var considered = 0
-            for (g in window) {
-                val ms = collectPresent(g.majors)
-                if (ms.size >= 3) {
-                    considered++
-                    val s = Primitives.sd(ms)
-                    if (s != null && s == 0.0) flat++
+            val allMajors = ArrayList<Double>()
+            for (g in window) allMajors.addAll(collectPresent(g.majors))
+            val resolved = areaResolved(allMajors)
+            detail.put("areaResolved", resolved)
+            if (resolved) {
+                var flat = 0
+                var considered = 0
+                for (g in window) {
+                    val ms = collectPresent(g.majors)
+                    if (ms.size >= 3) {
+                        considered++
+                        val s = Primitives.sd(ms)
+                        if (s != null && s == 0.0) flat++
+                    }
+                }
+                if (considered > 0) {
+                    val frac = flat.toDouble() / considered
+                    terms.add(Term(W_AREA_FLAT, Primitives.clamp01(frac / FLAT_FRACTION_REF)))
+                    detail.put("areaFlatFraction", frac)
                 }
             }
-            if (considered > 0) {
-                val frac = flat.toDouble() / considered
-                terms.add(Term(W_AREA_FLAT, Primitives.clamp01(frac / FLAT_FRACTION_REF)))
-                detail.put("areaFlatFraction", frac)
+            val c = Primitives.cv(allMajors)
+            if (c != null) {
+                areaOnly = terms.isEmpty()
+                terms.add(Term(W_AREA_CV, Primitives.clamp01(1.0 - c / AREA_CV_REF)))
+                detail.put("areaCv", c)
             }
         }
 
         val value = Primitives.weightedMean(terms) ?: return SignalValue.unavailable
-        return SignalValue.available(value)
+        // Constant contact area separates injected input cleanly, but it is also exactly how
+        // genuinely coarse hardware behaves, and one session cannot tell those apart. Standing
+        // alone the term is capped below the 0.70 strong-signal threshold: it may corroborate,
+        // it may never cast one of the two votes needed to accuse.
+        return SignalValue.available(if (areaOnly) minOf(value, AREA_ONLY_ENV_CAP) else value)
     }
 
     /** NaN means "the platform did not report this", which is not the same as zero. */

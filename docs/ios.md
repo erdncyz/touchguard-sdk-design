@@ -321,6 +321,12 @@ large gap means one signal fired alone and the gate correctly refused to escalat
 each signal with its availability, gesture-type counts — and is the fastest way to see how your own
 gestures score.
 
+To point an automation harness at that dashboard and read the raw `UITouch` values it produced —
+hold times, intra-tap sample counts, contact radius, force capability — run
+`tools/measure_ios_touches.sh`. It drives the app on a connected device with injected taps through
+XCUITest, which is the same mechanism Appium's iOS driver uses, and prints the comparison against a
+hand-tapped baseline. See [`docs/measurement-harness.md`](measurement-harness.md).
+
 ## Testing on a real device, against the local backend
 
 The engine is fully verified on a laptop (below), but the *collector* is not: a real handset is the

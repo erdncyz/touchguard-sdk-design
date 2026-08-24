@@ -182,5 +182,5 @@ public struct DetectionConfig: Sendable, Equatable {
     private func inUnit(_ x: Double) -> Bool { !x.isNaN && x >= 0.0 && x <= 1.0 }
 
     public static let specVersion: Int = 1
-    public static let modelVersion: String = "1.2.0"
+    public static let modelVersion: String = "1.3.0"
 }

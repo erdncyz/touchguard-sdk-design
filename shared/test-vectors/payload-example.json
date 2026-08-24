@@ -51,6 +51,7 @@
     "isEmulator": false,
     "accessibilityActive": false,
     "pressureCapable": true,
-    "areaCapable": true
+    "areaCapable": true,
+    "areaResolved": true
   }
 }

@@ -116,6 +116,21 @@ demonstrated in-session that its pressure or contact-area values actually vary. 
 pressure sensor yields `UNAVAILABLE`, never risk. This is the difference between "no sensor" and
 "synthetic event", and conflating them would penalize entire device families.
 
+Contact area gets two further guards, both of them the result of measuring a real handset rather
+than reasoning about one (see [measurement-harness.md](measurement-harness.md)):
+
+- **`areaFlat` requires resolvable steps.** On the measured iPhone, `majorRadius` for a finger is
+  quantized to multiples of ≈ 12.1 pt — the whole session produced only 12.104 and 24.208. A real
+  swipe therefore sits on one step and reads `sd == 0` *exactly*, so "the contact patch never
+  changed" was true of a hand, not just a bot: unguarded it drove `environment` to 0.45 against a
+  real user. The term now needs the window to span at least five resolvable steps before flatness
+  counts as evidence.
+- **`areaCv` is capped at 0.60 when it stands alone.** Constant area across gestures does separate
+  injected input — 0.354 for a finger versus exactly 0.000 for XCUITest taps — but hardware that
+  reports one area bucket for every touch looks identical, and one session cannot tell them apart.
+  0.60 is below the 0.70 strong-signal threshold by construction, so the term can raise the graded
+  score and corroborate, but never cast one of the two votes needed to accuse.
+
 `isEmulator` is recorded as context and contributes **zero**.
 
 ## Fusion
@@ -162,14 +177,14 @@ graded signal simultaneously, and each one is *honestly* wrong:
   position and duration only, so the arithmetic ceiling is `0.20/0.45 ≈ 0.444`, under the 0.55
   offset. Its 0.28 of weight votes "human" on a question it cannot answer.
 - `trajectory` is UNKNOWN — no paths.
-- `environment` is UNAVAILABLE — no force sensor, and a two-sample tap never meets `areaFlat`'s
-  three-sample floor.
+- `environment` is nearly mute — no force sensor, and a two-sample tap never meets `areaFlat`'s
+  three-sample floor. Only `areaCv` survives, capped at 0.60, and it casts no strong-signal vote.
 - The interval features read innocent because WebDriver round-trip latency is genuinely
   irregular. The script gets that for free.
 
 The one thing left is the press duration, identical to the microsecond. But a saturated
-`durationCv` is worth only `0.28 × 0.35 / 0.68 = 0.144` of the score, so the graded verdict on
-`bot-appium-taps` is 0.235 — HUMAN, and *improving* for the attacker as the run gets longer.
+`durationCv` is worth only `0.28 × 0.35 / 0.78 = 0.126` of the score, so the graded verdict on
+`bot-appium-taps` is 0.258 — HUMAN, and *improving* for the attacker as the run gets longer.
 
 ```
 timing AVAILABLE and durationCv ≤ 0.02 and durationCount ≥ 8
@@ -191,6 +206,13 @@ override does not fire at all when an assistive service is active.
 
 It costs an attacker ±4 ms of hold jitter to defeat this, which is honest and documented rather
 than papered over — see `docs/threat-model.md` T11.
+
+Every number above is reproducible on hardware: `tools/measure_ios_touches.sh` drives a connected
+iPhone with injected taps and prints the hold times, contact radii and the engine's own verdict, and
+`tools/measure_android_touches.sh` does the same through UIAutomator on an attached handset. The
+Android leg has not been run yet, which matters for one constant: `areaResolved`'s four-step
+requirement is calibrated on the iPhone's radius grid, and Android's is very likely finer.
+See [`docs/measurement-harness.md`](measurement-harness.md).
 
 ## Confidence
 
@@ -238,17 +260,19 @@ Measured by `shared/tools/probe.py` at default thresholds. Reproduce with
 | scenario | class | score | confidence |
 |---|---|---|---|
 | human-mixed | HUMAN | 0.019 | 0.995 |
+| fp-quantized-area | HUMAN | 0.037 | 0.992 |
+| fp-single-area-bucket | HUMAN | 0.119 | 0.944 |
 | fp-same-button-32x | HUMAN | 0.137 | 0.909 |
 | fp-repeated-scrolling | HUMAN | 0.177 | 0.877 |
 | fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
 | fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
-| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.764 |
+| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.784 |
 | bot-jittered-taps | AUTOMATION (§6.3) | 0.900 | 0.829 |
 | bot-record-replay | AUTOMATION (§6.2) | 0.900 | 0.811 |
 | bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
 | bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
-| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
+| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.003 | 0.298 |
 | boundary-4-taps | HUMAN | 0.168 | 0.585 |
 
 Worst human score is 0.207 against a `humanThreshold` of 0.30 — a 0.09 margin. **Zero false

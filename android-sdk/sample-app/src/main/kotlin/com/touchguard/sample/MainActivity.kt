@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the SDK's collector attaches (it does so on resume), so the SDK ends up the outer
+        // callback and both see every event. See TouchTrace's own documentation for why the raw
+        // recorder lives in this app and not in the SDK.
+        TouchTrace.attach(window)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Scaffold { padding ->
@@ -91,6 +97,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Spacer(Modifier.height(8.dp)) }
+        item { MeasurementCard() }
         item { VerdictCard(classification, snapshot) }
         item { SignalsCard(snapshot) }
         item { IdentityCard(userId, snapshot) }
@@ -140,6 +147,64 @@ private fun Dashboard(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * The finger half of the measurement harness — see `docs/measurement-harness.md`.
+ *
+ * `tools/measure_android_touches.sh` injects taps into the target below and prints the same report
+ * from the instrumentation process. This is where you produce the human baseline the injected
+ * numbers are only meaningful against: reset, tap the target a dozen times by hand, read the block.
+ */
+@Composable
+private fun MeasurementCard() {
+    var report by remember { mutableStateOf(TouchTrace.report()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            report = TouchTrace.report()
+            delay(250)
+        }
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Measurement", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+                    // The content description is how UIAutomator finds this box by name instead of
+                    // by hard-coded pixels; the same string is in MeasureTouchesTest.
+                    .semantics { contentDescription = TAP_TARGET }
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("TAP TARGET", fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    TouchTrace.reset("finger")
+                    // Rotating the session as well, so the verdict above is about these taps only.
+                    TouchGuard.resetSession()
+                }) { Text("Reset (finger)") }
+                OutlinedButton(onClick = { TouchTrace.reset("unlabelled") }) { Text("Clear trace") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Mono(report)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Raw samples, recorded by this app and not by the SDK — the SDK never logs a " +
+                    "coordinate, a pressure value or a contact size. Nothing here leaves the device.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/** Shared with `MeasureTouchesTest`, which looks the tap target up by this description. */
+internal const val TAP_TARGET = "tg-tap-target"
 
 @Composable
 private fun VerdictCard(classification: TouchClassification, snapshot: DebugSnapshot?) {

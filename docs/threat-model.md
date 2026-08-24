@@ -229,8 +229,9 @@ The same override is what catches framework-driven automation that jitters nothi
 Appium, XCUITest, UIAutomator driving a real app. That case is *harder* than a jittered bot, not
 easier: taps land on different controls so `repetition` is structurally pinned at 0.0, the
 intervals are genuine WebDriver round-trip latency, there are no paths so `trajectory` is UNKNOWN,
-and a two-sample tap with no force reading leaves `environment` UNAVAILABLE. Its graded score is
-0.235 — HUMAN — and it *improves* for the attacker as the run lengthens. `bot-appium-taps` pins it
+and a two-sample tap with no force reading leaves `environment` with only `areaCv` — capped at
+0.600 when it stands alone (§5.5), so it casts no strong-signal vote. Its graded score is
+0.258 — HUMAN — and it *improves* for the attacker as the run lengthens. `bot-appium-taps` pins it
 at 0.900 with `strongSignalCount == 0`, which is the proof that the override and not the weighted
 mean is what caught it.
 

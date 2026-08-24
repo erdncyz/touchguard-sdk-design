@@ -485,7 +485,13 @@ public object TouchGuard {
         }
     }
 
-    private fun contextFlags(analysis: AnalysisResult): Map<String, Boolean> {
+    /**
+     * Internal rather than private so `ContextFlagsWireContractTest` can compare the key set this
+     * produces against the one `telemetry.schema.json` permits. Those keys go on the wire into an
+     * `additionalProperties: false` object, so one unrecognised flag is a 400 for every report the
+     * app sends — worth a test that cannot be satisfied by reading the code.
+     */
+    internal fun contextFlags(analysis: AnalysisResult): Map<String, Boolean> {
         val flags = LinkedHashMap<String, Boolean>()
         devices?.deviceInfo()?.isEmulator?.let { flags["isEmulator"] = it }
         flags["accessibilityActive"] = analysis.accessibilityActive

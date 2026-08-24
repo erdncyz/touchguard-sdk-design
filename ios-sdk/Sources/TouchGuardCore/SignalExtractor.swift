@@ -396,6 +396,30 @@ enum SignalExtractor {
     static let wPressureFlat = 0.50
     static let wPressureCv = 0.30
     static let wAreaFlat = 0.20
+    static let wAreaCv = 0.20
+    static let areaCvRef = 0.12
+    static let areaResolvedSteps = 4.0
+    static let areaOnlyEnvCap = 0.60
+
+    /// Whether the platform's contact-area reporting is fine-grained enough for `areaFlat`.
+    ///
+    /// A radius that stayed *exactly* constant through a gesture is only evidence of injection if
+    /// a changing radius could have been reported at all. Measured on an iPhone 15 Pro Max,
+    /// `UITouch.majorRadius` for a real finger only ever took two values — 12.104 and 24.208,
+    /// multiples of one ~12.1 pt step, with `majorRadiusTolerance` 6.052, exactly half of it. A
+    /// genuine swipe therefore sits on one step for its whole duration and reads `sd == 0`
+    /// exactly. Unguarded, that pointed the full weight of `environment` at a real hand.
+    static func areaResolved(_ values: [Double]) -> Bool {
+        let distinct = Array(Set(values)).sorted()
+        guard distinct.count >= 2 else { return false }
+        var quantum = Double.infinity
+        for i in 1..<distinct.count {
+            let step = distinct[i] - distinct[i - 1]
+            if step > 0.0 { quantum = min(quantum, step) }
+        }
+        guard quantum.isFinite, quantum > 0.0 else { return false }
+        return (distinct[distinct.count - 1] - distinct[0]) / quantum >= areaResolvedSteps
+    }
 
     /// Flat pressure and zero contact area indicate injected input — but only if the device can
     /// report otherwise. Many real devices report a constant pressure of exactly 1.0 and a size
@@ -447,25 +471,40 @@ enum SignalExtractor {
             }
         }
 
+        var areaOnly = false
         if areaCapable {
-            var flat = 0
-            var considered = 0
-            for g in window {
-                let ms = collectPresent(g.majors)
-                if ms.count >= 3 {
-                    considered += 1
-                    if let s = Primitives.sd(ms), s == 0.0 { flat += 1 }
+            let allMajors = window.flatMap { collectPresent($0.majors) }
+            let resolved = areaResolved(allMajors)
+            detail.put("areaResolved", resolved)
+            if resolved {
+                var flat = 0
+                var considered = 0
+                for g in window {
+                    let ms = collectPresent(g.majors)
+                    if ms.count >= 3 {
+                        considered += 1
+                        if let s = Primitives.sd(ms), s == 0.0 { flat += 1 }
+                    }
+                }
+                if considered > 0 {
+                    let frac = Double(flat) / Double(considered)
+                    terms.append(Term(wAreaFlat, Primitives.clamp01(frac / flatFractionRef)))
+                    detail.put("areaFlatFraction", frac)
                 }
             }
-            if considered > 0 {
-                let frac = Double(flat) / Double(considered)
-                terms.append(Term(wAreaFlat, Primitives.clamp01(frac / flatFractionRef)))
-                detail.put("areaFlatFraction", frac)
+            if let c = Primitives.cv(allMajors) {
+                areaOnly = terms.isEmpty
+                terms.append(Term(wAreaCv, Primitives.clamp01(1.0 - c / areaCvRef)))
+                detail.put("areaCv", c)
             }
         }
 
         guard let value = Primitives.weightedMean(terms) else { return .unavailable }
-        return .available(value)
+        // Constant contact area separates injected input cleanly, but it is also exactly how
+        // genuinely coarse hardware behaves, and one session cannot tell those apart. Standing
+        // alone the term is capped below the 0.70 strong-signal threshold: it may corroborate,
+        // it may never cast one of the two votes needed to accuse.
+        return .available(areaOnly ? min(value, areaOnlyEnvCap) : value)
     }
 
     /// NaN means "the platform did not report this", which is not the same as zero.

@@ -117,6 +117,7 @@ class ContextFlagsIn(Strict):
     accessibilityActive: bool | None = None
     pressureCapable: bool | None = None
     areaCapable: bool | None = None
+    areaResolved: bool | None = None
 
 class TelemetryIn(Strict):
     """Body of `POST /v1/results`."""

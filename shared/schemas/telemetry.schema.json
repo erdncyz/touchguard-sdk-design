@@ -65,7 +65,8 @@
         "isEmulator": { "type": ["boolean", "null"] },
         "accessibilityActive": { "type": ["boolean", "null"] },
         "pressureCapable": { "type": ["boolean", "null"] },
-        "areaCapable": { "type": ["boolean", "null"] }
+        "areaCapable": { "type": ["boolean", "null"] },
+        "areaResolved": { "type": ["boolean", "null"] }
       },
       "$comment": "Context, not risk. accessibilityActive is transmitted so an integrator can apply its own policy; it never raises the automation score."
     }

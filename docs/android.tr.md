@@ -214,6 +214,8 @@ snapshot.details["timing"]?.forEach { (k, v) -> Log.d("TG", "  timing.$k = $v") 
 
 Örnek uygulama (`android-sdk/sample-app`), tüm bunların canlı bir kontrol panelidir: Karar, puan, güven, her bir sinyalin kullanılabilirliği (availability) ile birlikte, ve ekrana dokundukça güncellenen jest-türü sayıları. Kendi jestlerinizin nasıl puanlandığını görmenin en hızlı yoludur.
 
+En üstteki kart ölçüm koşumudur: bir dokunuş hedefi, bir `Reset (finger)` düğmesi ve kararın arkasındaki ham `MotionEvent` değerlerinin canlı dökümü — basma süreleri, dokunuş başına örnek sayısı, `touchMajor` ve panelin bunu gerçekten bildirdiği adım büyüklüğü. `tools/measure_android_touches.sh` aynı dokunuşları UIAutomator üzerinden (Appium'un Android sürücüsünün kullandığı mekanizma) enjekte eder ve karşılaştırma için aynı bloğu yazdırır. Bkz. [`docs/measurement-harness.tr.md`](measurement-harness.tr.md); Android bacağı henüz donanımda koşulmadı ve o koşulana kadar `areaResolved`'ın adım eşiği bir iPhone'a göre kalibre edilmiş durumda.
+
 ## Bu depoyu derleme (Building) ve test etme
 
 Referans makinesinde bağımsız bir JDK yoktur, bu nedenle derleme Android Studio'nun birlikte gelen JetBrains Çalışma Zamanını (JetBrains Runtime) kullanır. `gradle.properties` dosyası `org.gradle.java.home`'u sabitler (pins), ancak bu yalnızca Gradle **arka plan programını (daemon)** yapılandırır — başlatıcı komut dosyasının hala `JAVA_HOME`'a ihtiyacı vardır, bu nedenle her çağırma için onu dışa aktarın (export):

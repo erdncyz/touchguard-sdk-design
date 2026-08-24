@@ -114,6 +114,20 @@
       "sampleCount": 343
     },
     {
+      "name": "fp-quantized-area-device",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 341
+    },
+    {
+      "name": "fp-single-area-bucket-device",
+      "category": "false-positive-guard",
+      "classification": "HUMAN",
+      "gestureCount": 34,
+      "sampleCount": 338
+    },
+    {
       "name": "fp-sparse-sampling",
       "category": "false-positive-guard",
       "classification": "HUMAN",

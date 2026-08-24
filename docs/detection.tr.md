@@ -75,6 +75,11 @@ Bilerek düşük ağırlıklandırılmıştır: meşru (legitimate) kullanıcı 
 
 Sabit basınç (flat pressure) ve sıfır temas alanı enjekte edilmiş olayları gösterir — *ancak yalnızca cihaz aksini rapor edebiliyorsa.* Sinyal **kabiliyet-geçitlidir (capability-gated)**: yalnızca cihaz oturum içinde (in-session) basınç veya temas alanı değerlerinin gerçekten değiştiğini gösterdikten sonra katkıda bulunur. Basınç sensörü olmayan bir cihaz asla risk vermez, `UNAVAILABLE` (MEVCUT DEĞİL) verir. Bu, "sensör yok" ile "sentetik olay" arasındaki farktır ve bunları birbirine karıştırmak tüm cihaz ailelerini cezalandırmak olur.
 
+Temas alanı iki ek korumaya sahiptir ve ikisi de gerçek bir cihaz hakkında akıl yürütmenin değil onu ölçmenin sonucudur ([measurement-harness.tr.md](measurement-harness.tr.md)):
+
+- **`areaFlat` çözünebilir adımlar ister.** Ölçülen iPhone'da bir parmak için `majorRadius` ≈ 12.1 pt'nin katlarına nicelenmiştir — oturumun tamamı yalnızca 12.104 ve 24.208 üretti. Gerçek bir kaydırma dolayısıyla tek bir adımda oturur ve `sd == 0` *tam olarak* okur; yani "temas alanı hiç değişmedi" ifadesi yalnızca bir bot için değil bir el için de doğruydu: korumasızken `environment`'ı gerçek bir kullanıcının aleyhine 0.45'e sürdü. Terim artık düzlüğün kanıt sayılabilmesi için pencerenin en az beş çözünebilir adım kapsamasını ister.
+- **`areaCv` tek başına kaldığında 0.60'a sınırlandırılır.** Jestler arası sabit alan enjekte girdiyi gerçekten ayırır — parmak için 0.354'e karşı XCUITest dokunuşları için tam 0.000 — ama her dokunuş için tek bir alan kovası raporlayan donanım birebir aynı görünür ve tek bir oturum ikisini ayırt edemez. 0.60, yapı gereği 0.70'lik güçlü-sinyal eşiğinin altındadır; terim kademeli skoru yükseltebilir ve doğrulayıcı olabilir, ama suçlamak için gereken iki oydan birini asla kullanamaz.
+
 `isEmulator` bağlam (context) olarak kaydedilir ve **sıfır** katkıda bulunur.
 
 ## Birleştirme
@@ -112,10 +117,10 @@ Yalnızca-dokunuştan oluşan enjekte girdi — gerçek bir uygulamada dolaşan 
 
 - `repetition` 0.0 okur ve **başka bir şey okuyamaz**. Farklı hedeflere atılan dokunuşlar yalnızca konum ve süre üzerinden karşılaştırılır, yani aritmetik tavan `0.20/0.45 ≈ 0.444`'tür ve bu 0.55 ofsetinin altındadır. 0.28'lik ağırlığı, cevaplayamadığı bir soruda "insan" oyu verir.
 - `trajectory` UNKNOWN'dır — yol (path) yoktur.
-- `environment` UNAVAILABLE'dır — kuvvet sensörü yoktur ve iki-örnekli bir dokunuş `areaFlat`'ın üç-örnek tabanını asla karşılamaz.
+- `environment` neredeyse dilsizdir — kuvvet sensörü yoktur ve iki-örnekli bir dokunuş `areaFlat`'ın üç-örnek tabanını asla karşılamaz. Yalnızca `areaCv` ayakta kalır, 0.60'a sınırlandırılmış hâlde, ve hiçbir güçlü-sinyal oyu kullanmaz.
 - Aralık (interval) öznitelikleri masum okur, çünkü WebDriver gidiş-dönüş gecikmesi gerçekten düzensizdir. Betik bunu bedavaya alır.
 
-Geriye kalan tek şey, mikrosaniyesine kadar aynı olan basma süresidir. Ama doygunluğa ulaşmış bir `durationCv` skorun yalnızca `0.28 × 0.35 / 0.68 = 0.144`'ü kadar değerlidir; bu yüzden `bot-appium-taps` üzerindeki kademeli karar 0.235'tir — HUMAN — ve koşu uzadıkça saldırgan için *iyileşir*.
+Geriye kalan tek şey, mikrosaniyesine kadar aynı olan basma süresidir. Ama doygunluğa ulaşmış bir `durationCv` skorun yalnızca `0.28 × 0.35 / 0.78 = 0.126`'sı kadar değerlidir; bu yüzden `bot-appium-taps` üzerindeki kademeli karar 0.258'dir — HUMAN — ve koşu uzadıkça saldırgan için *iyileşir*.
 
 ```
 timing AVAILABLE ve durationCv ≤ 0.02 ve durationCount ≥ 8
@@ -128,6 +133,8 @@ timing AVAILABLE ve durationCv ≤ 0.02 ve durationCount ≥ 8
 **Taşıyıcı (load-bearing) kısım erişilebilirlik istisnasıdır.** Bir yardımcı teknoloji servisi de her dokunuşu birebir aynı tutar — `fp-accessibility-user` `durationCv = 0.0000` ölçer, bu kuralın sahip olduğu tek en zor düşman. Güven sönümlemesi *sınıflandırmayı* zaten engeller, ama skor hâlâ 0.90 okurdu ve `automationScore`'u doğrudan okuyan bir ana uygulama buna göre hareket ederdi. Bu yüzden yardımcı teknoloji servisi etkinken geçersiz kılma hiç tetiklenmez.
 
 Bunu yenmenin saldırgana maliyeti ±4 ms'lik basma titreşimidir (jitter); üstü örtülmek yerine dürüstçe belgelenmiştir — `docs/threat-model.md` T11'e bakın.
+
+Yukarıdaki her sayı donanımda yeniden üretilebilir: `tools/measure_ios_touches.sh`, bağlı bir iPhone'u enjekte dokunuşlarla sürer ve basma sürelerini, temas yarıçaplarını ve motorun kendi kararını yazdırır; `tools/measure_android_touches.sh` de aynısını bağlı bir Android cihazda UIAutomator üzerinden yapar. Android bacağı henüz koşulmadı ve bu tek bir sabit için önemli: `areaResolved`'ın dört adım şartı iPhone'un yarıçap ızgarasına göre kalibre edildi, Android'inki ise büyük olasılıkla daha ince. Bkz. [`docs/measurement-harness.tr.md`](measurement-harness.tr.md).
 
 ## Güven
 
@@ -167,17 +174,19 @@ Varsayılan eşik değerlerinde `shared/tools/probe.py` tarafından ölçülmü�
 | senaryo | sınıf | skor | güven |
 |---|---|---|---|
 | human-mixed | HUMAN | 0.019 | 0.995 |
+| fp-quantized-area | HUMAN | 0.037 | 0.992 |
+| fp-single-area-bucket | HUMAN | 0.119 | 0.944 |
 | fp-same-button-32x | HUMAN | 0.137 | 0.909 |
 | fp-repeated-scrolling | HUMAN | 0.177 | 0.877 |
 | fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
 | fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
-| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.764 |
+| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.784 |
 | bot-jittered-taps | AUTOMATION (§6.3) | 0.900 | 0.829 |
 | bot-record-replay | AUTOMATION (§6.2) | 0.900 | 0.811 |
 | bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
 | bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
-| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
+| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.003 | 0.298 |
 | boundary-4-taps | HUMAN | 0.168 | 0.585 |
 
 En kötü insan skoru, 0.30'luk bir `humanThreshold` (insan eşiği) değerine karşı 0.207'dir — 0.09 marj. **Koruma takımı (guard suite) genelinde sıfır yanlış pozitif (false positive).**
