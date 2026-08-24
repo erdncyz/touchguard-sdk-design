@@ -54,7 +54,7 @@ paketi elinizin altındayken değiştirin:
 TouchGuard.initialize(
     this,
     TouchGuardConfig(
-        detection = DetectionConfig(minimumGestures = 10, humanThreshold = 0.30, automationThreshold = 0.75),
+        detection = DetectionConfig(minimumGestures = 3, humanThreshold = 0.30, automationThreshold = 0.75),
         privacyMode = PrivacyMode.STRICT,
         enableRemoteReporting = false,
         debugLogging = false,
@@ -66,11 +66,11 @@ Tam API, R8 notları ve "şunu yapmayın" listesi: [`docs/android.md`](docs/andr
 
 ## 2. iOS entegrasyonu
 
-Xcode ▸ **File ▸ Add Package Dependencies…** → `https://github.com/touchguard/touchguard.git`,
+Xcode ▸ **File ▸ Add Package Dependencies…** → `https://github.com/erdncyz/touchguard-sdk-design.git`,
 `TouchGuard` ürününü ekleyin. Ya da `Package.swift` içinde:
 
 ```swift
-.package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
+.package(url: "https://github.com/erdncyz/touchguard-sdk-design.git", from: "1.0.0")
 ```
 
 ```swift

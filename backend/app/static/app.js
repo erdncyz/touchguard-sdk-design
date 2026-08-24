@@ -339,7 +339,8 @@ function verdict(counts) {
   } else {
     line = `All ${total} ${total === 1 ? 'analysis' : 'analyses'} came back undecided.`;
     explain = 'UNKNOWN means “not enough evidence”, not “suspicious”. It is the normal answer until '
-      + 'a session has enough gestures (10 by default) and the signals agree with each other.';
+      + 'a session has enough gestures — about four, by default — and the signals agree with each '
+      + 'other.';
   }
 
   const head = node('div', 'verdict-head');

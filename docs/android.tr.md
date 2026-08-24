@@ -44,7 +44,7 @@ when (TouchGuard.getClassification()) {
 |---|---|
 | `initialize(context, config = TouchGuardConfig())` | eşdeğerli (idempotent); kurulum kimliğini (installation id) okur veya oluşturur, toplayıcıyı kurar |
 | `start()` / `stop()` | gözlemi başlatır/bitirir. `stop()` bellek içi geçmişi temizler |
-| `setUserId("usr_f298ab029")` | opak kimliğinizi ekler. Kullanıcı değiştiyse yeni bir oturum başlatır |
+| `setUserId("usr_f298ab029")` | opak kimliğinizi ekler. Kullanıcı değiştiyse yeni bir oturum başlatır ve değişikliği hemen raporlar |
 | `clearUser()` | çıkış (logout): `userId = null`, yeni oturum, geçmiş düşürülür — raporlama anonim olarak devam eder |
 | `resetSession()` | yeni `sessionId`, geçmiş temizlenir, `installationId` korunur |
 | `setContext(TouchContext.PAYMENT)` | kullanıcının ne yaptığını etiketler. Raporlanır; kararı asla değiştirmez |
@@ -62,6 +62,8 @@ Kendi sistemleriniz dışında hiçbir anlam ifade etmeyen bir kimlik iletin: E-
 
 Çıkış yaparken, oturumu döndüren `clearUser()` işlevini çağırın, böylece paylaşılan bir ahizedeki bir sonraki kişi öncekinin jest geçmişini devralmaz (§82). Bu hiçbir şeyi durdurmaz: yalnızca `stop()` bunu yapar, bu nedenle SDK analiz etmeye ve zarftan çıkarılmış `userId` ile rapor vermeye devam eder. Bu trafiğin arka uçta (backend) bir kullanıcı satırı yoktur, bu nedenle konsolda Kurulumlar (Installations) altında gösterilir (`GET /v1/installations?identity=anonymous`) ve asla bir kullanıcı altında gösterilmez — çıkış işleminden sonra boş bir kullanıcı listesi "raporlama durduruldu" anlamına değil, "kimse oturum açmadı" anlamına gelir.
 
+Kimlik değişikliği, siz yaptığınız anda raporlanır ve taşıma katmanının (transport) hız sınırlayıcısının düşürmesine izin verilmeyen tek rapordur. Arka uç, bir kurulumu en yeni raporun adını verdiği kişiye bağlar ve SDK'nın gönderdiği başka hiçbir şey bu bilgiyi taşımaz: oturum açıp ardından ekrana dokunmadan okuyan bir kişi yeni bir analiz üretmez, dolayısıyla bir sonraki jesti beklemeye bırakılan bir girişte cihaz konsolda çıkış yapmış olarak kalırdı. Aynı nedenle, bir rapor yoldayken kullanıcı değiştiyse o rapor gönderilmez, atılır — artık doğru olmayan bir durumu anlatır.
+
 ### Neler kalıcı hale getirilir (persisted)
 
 Yalnızca bir rastgele UUID, `installationId`, uygulama kapsamlı `EncryptedSharedPreferences` içinde. Başka hiçbir şey yok — `userId`, oturum, dokunma verisi, puanlar (scores) yok. Herhangi bir donanım değerinden türetilmez: `ANDROID_ID`, IMEI, MAC adresi, reklam kimliği (advertising id) veya seri numarası değil. Uygulamayı kaldırmak bunu kaybettirir ve yeniden yükleme yeni bir kurulumdur (installation). Etrafından dolaşılması gereken bir kısıtlama değil, hedeflenen davranış budur.
@@ -75,10 +77,10 @@ TouchGuard.initialize(
     this,
     TouchGuardConfig(
         detection = DetectionConfig(
-            minimumGestures = 10,        // asla tek bir dokunuşla karar vermeyin
+            minimumGestures = 3,         // asla tek bir dokunuşla karar vermeyin
             humanThreshold = 0.30,
             automationThreshold = 0.75,
-            minimumConfidence = 0.60,
+            minimumConfidence = 0.50,
             maxGestureHistory = 100,     // RAM sınırı ve gizlilik sınırı
         ),
         privacyMode = PrivacyMode.STRICT,        // üretim varsayılanı (production default)
@@ -174,7 +176,7 @@ Bir entegrasyonun uğraşmak zorunda kalmaması için modülün hallettiği şey
 |---|---|
 | İmzalama | `HMAC-SHA256(key, "ts.nonce.sha256(body)")`, POST edilen tam baytlar üzerinden imzalanır |
 | Gövde kararlılığı | anahtarlar 150 satırlık bir JSON yazıcısı (writer) tarafından sıralı düzenle yazılır, böylece imzalanan baytlar her cihazda gönderilen baytlardır |
-| Kısıtlama (Throttling) | `minimumReportIntervalMillis` başına bir rapor, bir kesintinin (outage) 4 Hz'de yeniden denenememesi için *girişim (attempt)* üzerine harcanır |
+| Kısıtlama (Throttling) | `minimumReportIntervalMillis` başına bir rapor, bir kesintinin (outage) 4 Hz'de yeniden denenememesi için *girişim (attempt)* üzerine harcanır. Giriş veya çıkış bunun dışındadır: yuvayı (slot) yine harcar ama asla düşürülmez |
 | Anahtar depolama | Kendi dosyasında `EncryptedSharedPreferences`, kurulum (installation) başına — ve eğer keystore kullanılamıyorsa asla düz metin (plaintext) değil, sadece bellekte |
 | Anahtar yenileme | bir `401` önbelleğe alınan anahtarı atar, yeniden getirir ve yeni bir nonce ile **bir kez** yeniden dener |
 | Soğuk başlangıç yarışları | tek-uçuş (single-flight), böylece iki eşzamanlı rapor bir sağlama (provisioning) çağrısına neden olur |

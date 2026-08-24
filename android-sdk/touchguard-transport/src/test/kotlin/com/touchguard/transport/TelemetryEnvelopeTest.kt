@@ -121,6 +121,20 @@ class TelemetryEnvelopeTest {
     }
 
     /**
+     * The identity-change flag tells the local transport not to throttle that one report. The schema
+     * sets `additionalProperties: false`, so putting it on the wire would turn every login into a 400 —
+     * the exact reports that must not be lost.
+     */
+    @Test
+    fun `the identity change flag stays on the client side`() {
+        val ordinary = String(TelemetryEnvelope.encode(Payloads.balanced()))
+        val login = String(TelemetryEnvelope.encode(Payloads.balanced().copy(isIdentityChange = true)))
+
+        assertEquals(ordinary, login)
+        assertFalse(login.lowercase().contains("identity"))
+    }
+
+    /**
      * Byte-stability. The signature covers a hash of the body, so the same payload has to produce the
      * same bytes twice — otherwise a signature and its body could disagree on a device where map
      * iteration order differed.

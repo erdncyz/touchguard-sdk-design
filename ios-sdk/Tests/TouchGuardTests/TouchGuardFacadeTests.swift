@@ -118,17 +118,70 @@ final class TouchGuardFacadeTests: XCTestCase {
 
         TouchGuard.shared.setUserId("usr_a")
         TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
-        let identified = await transport.next()
+        let identified = await transport.next { $0.action == "PAYMENT_CONFIRM" }
         XCTAssertEqual(identified.userId, "usr_a")
 
         TouchGuard.shared.clearUser()
         TouchGuard.shared.evaluateAction("PAYMENT_CONFIRM")
-        let anonymous = await transport.next()
+        let anonymous = await transport.next { $0.action == "PAYMENT_CONFIRM" }
         XCTAssertNil(anonymous.userId, "a logged-out report carries no user, and is still sent")
         XCTAssertEqual(anonymous.installationId, identified.installationId,
                        "the same install keeps reporting — logout is not an uninstall")
         XCTAssertNotEqual(anonymous.sessionId, identified.sessionId,
                           "logout starts a new session, so behavior is not carried across users")
+    }
+
+    func testSigningInIsReportedWithoutWaitingForAnotherGesture() async {
+
+        let transport = CollectingTransport()
+        boot(TouchGuardConfig(privacyMode: .balanced, enableRemoteReporting: true))
+        TouchGuard.shared.setTransport(transport)
+        TouchGuard.shared.start()
+
+        // The sequence a person actually produces: browse while logged out, sign in, and then read
+        // the screen without touching it again. Nothing else will be reported, so if the login is
+        // not, the server keeps attributing the device to nobody.
+        feed(Streams.humanTaps(8))
+        TouchGuard.shared.setUserId("usr_a")
+
+        let login = await transport.next { $0.isIdentityChange }
+        XCTAssertEqual(login.userId, "usr_a")
+        XCTAssertEqual(login.gestureCount, 0,
+                       "the rotation cleared the history — the identity is what this report carries")
+    }
+
+    func testAfterALoginTheLastThingTheServerHearsIsTheLogin() async {
+
+        let transport = CollectingTransport()
+        boot(TouchGuardConfig(privacyMode: .balanced, enableRemoteReporting: true))
+        TouchGuard.shared.setTransport(transport)
+        TouchGuard.shared.start()
+
+        feed(Streams.humanTaps(8))
+        TouchGuard.shared.setUserId("usr_a")
+        await settle()
+
+        // An anonymous report built just before the login must not land just after it: the backend
+        // takes the newest report as the truth about who is on the device, so a late one would put
+        // the install back to logged out and leave it there.
+        let delivered = await transport.all()
+        XCTAssertFalse(delivered.isEmpty, "reporting was enabled, so something should have been sent")
+        XCTAssertEqual(delivered.last?.userId, "usr_a")
+    }
+
+    func testLoggingOutIsReportedAtOnceRatherThanWheneverTheNextGestureArrives() async {
+
+        let transport = CollectingTransport()
+        boot(TouchGuardConfig(privacyMode: .balanced, enableRemoteReporting: true))
+        TouchGuard.shared.setTransport(transport)
+        TouchGuard.shared.start()
+
+        TouchGuard.shared.setUserId("usr_a")
+        _ = await transport.next { $0.isIdentityChange }
+
+        TouchGuard.shared.clearUser()
+        let logout = await transport.next { $0.isIdentityChange }
+        XCTAssertNil(logout.userId, "a logout is a report that names nobody, not the absence of one")
     }
 
     func testTheInstallationIdSurvivesLogoutAndSessionResetButTheSessionIdDoesNot() {

@@ -24,6 +24,10 @@ import TouchGuard
 /// | 409 | replayed nonce | give up; the next report gets a fresh nonce anyway |
 /// | 413/503/5xx | server-side | give up; the next analysis produces a newer report |
 ///
+/// The one report the rate gate does not hold back is a login or a logout
+/// (``TelemetryPayload/isIdentityChange``): it is the only carrier of a change of identity, so a
+/// dropped one leaves the device attributed to the wrong person until something else is sent.
+///
 /// Nothing is queued and nothing is persisted for retry. That is a deliberate product decision, not
 /// an unfinished one: a report describes *now*, a queue of stale verdicts is worth less than the
 /// freshest one, and a disk-backed outbox of behavioral aggregates is a privacy liability the local
@@ -118,7 +122,12 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
         }
 
         let attemptedAt = now()
-        guard reserveSlot(at: attemptedAt) else { return false }
+        // A login or a logout is exempt from the gate. Every other report can be dropped because a
+        // newer one is along shortly, but this one carries the only copy of a change of identity, and
+        // it arrives exactly when the gate is most likely to be closed — a person signs in in the
+        // middle of using the app, seconds after the last report went out. Dropping it leaves the
+        // server attributing the device to whoever it last heard about, indefinitely.
+        guard reserveSlot(at: attemptedAt, force: payload.isIdentityChange) else { return false }
 
         let body: Data
         do {
@@ -181,8 +190,11 @@ public actor HTTPTelemetryTransport: TelemetryTransport {
     ///
     /// The slot is spent on the *attempt*, not on success: gating only successes would let a server
     /// that is down be retried on every analysis, several times a second, for as long as it is down.
-    private func reserveSlot(at instant: Date) -> Bool {
-        if let nextAttemptAt, instant < nextAttemptAt { return false }
+    ///
+    /// `force` takes the slot whether it was free or not, and still moves the gate forward, so an
+    /// identity change is never dropped and never leaves a burst behind it.
+    private func reserveSlot(at instant: Date, force: Bool = false) -> Bool {
+        if !force, let nextAttemptAt, instant < nextAttemptAt { return false }
         nextAttemptAt = instant.addingTimeInterval(configuration.minimumReportInterval)
         return true
     }

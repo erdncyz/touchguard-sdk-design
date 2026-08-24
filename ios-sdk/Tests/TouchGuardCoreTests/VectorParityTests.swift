@@ -66,7 +66,7 @@ final class VectorParityTests: XCTestCase {
 
     func testAllVectorsArePresent() throws {
         XCTAssertEqual(
-            try vectorFiles().count, 19,
+            try vectorFiles().count, 21,
             "vector count changed; regenerate or update the suite"
         )
     }

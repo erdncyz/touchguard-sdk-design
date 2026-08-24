@@ -184,6 +184,11 @@ public final class TouchGuard: @unchecked Sendable {
     ///
     /// Changing to a different user rotates the session and clears history: person A's behavior must
     /// never become evidence about person B.
+    ///
+    /// It also reports immediately, if reporting is enabled. A login is not something the server can
+    /// infer from behavior, and the next ordinary report may be a long way off — the history was just
+    /// cleared, so it waits on a gesture that a person who signs in and then reads a screen never
+    /// makes. Without this the device stays attributed to whoever the last report named.
     public func setUserId(_ userId: String?) {
         let trimmed = userId?.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = (trimmed?.isEmpty ?? true) ? nil : trimmed
@@ -199,6 +204,7 @@ public final class TouchGuard: @unchecked Sendable {
         lock.unlock()
 
         manager?.rotate()
+        reportIdentityChange()
     }
 
     /// Log out. Clears the user, rotates the session, keeps the installation id.
@@ -398,7 +404,39 @@ public final class TouchGuard: @unchecked Sendable {
         }
     }
 
-    private func report(_ result: TouchGuardResult, _ analysis: AnalysisResult) {
+    /// Reports who is on the device now, rather than waiting for the next gesture to mention it.
+    ///
+    /// The rotation that precedes it has already emptied the history, so this is an honest `.unknown`
+    /// with nothing behind it — the identity *is* the content. Run on the analysis queue like every
+    /// other report, so a login handler on the main thread is not made to wait for the engine.
+    private func reportIdentityChange() {
+        lock.lock()
+        let engine = analyzer
+        let detection = detectionConfig
+        let probe = accessibility
+        let deviceSource = devices
+        lock.unlock()
+
+        guard let engine else { return }
+        let screen = Self.geometry(deviceSource)
+        let assistive = probe?.isActive() ?? false
+
+        analysisQueue.async { [weak self] in
+            guard let self else { return }
+            let analysis = engine.evaluateNow(
+                screen: screen,
+                config: detection,
+                accessibilityActive: assistive
+            )
+            self.report(self.toResult(analysis, action: nil), analysis, identityChange: true)
+        }
+    }
+
+    private func report(
+        _ result: TouchGuardResult,
+        _ analysis: AnalysisResult,
+        identityChange: Bool = false
+    ) {
         lock.lock()
         let enabled = config.enableRemoteReporting
         let mode = config.privacyMode
@@ -418,14 +456,27 @@ public final class TouchGuard: @unchecked Sendable {
             signals: readings(analysis).reduce(into: [:]) { $0[$1.0] = $1.1 },
             gestureTypeCounts: typeCounts,
             contextFlags: contextFlags(analysis),
-            sessionStartedAt: startedAt
+            sessionStartedAt: startedAt,
+            isIdentityChange: identityChange
         )
 
         // A reporting failure is not a detection failure. Nothing is retried here; the host's
 
-        Task.detached(priority: .utility) {
+        Task.detached(priority: .utility) { [weak self] in
+            // A payload names the identity that was in force when it was built, and that can change
+            // while it waits its turn: a login landing between two gestures leaves an anonymous
+            // report queued behind it. Delivering that one would tell the server the install went
+            // anonymous *after* it signed in, and the device would sit in the console as logged out
+            // until some later report happened to correct it. Drop it instead — a report describes
+            // now, and this one no longer does.
+            guard self?.stillDescribesTheCurrentUser(payload) ?? false else { return }
             _ = await currentTransport.send(payload)
         }
+    }
+
+    private func stillDescribesTheCurrentUser(_ payload: TelemetryPayload) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return payload.userId == userIdValue
     }
 
     private func contextFlags(_ analysis: AnalysisResult) -> [String: Bool] {

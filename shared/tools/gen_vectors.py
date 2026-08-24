@@ -43,9 +43,9 @@ VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
      W, H, sc.human_swipes_only(12, 20), {}),
 
     ("human-thin-sample", "boundary",
-     "14 human taps: past minimumGestures (10) but well short of confidenceFullSampleCount "
-     "(30). Exercises the confidence ramp.",
-     W, H, sc.human_taps_only(13, 14), {}),
+     "5 human taps: past minimumGestures (3) but short of confidenceFullSampleCount (8). "
+     "Exercises the confidence ramp.",
+     W, H, sc.human_taps_only(13, 5), {}),
 
     ("bot-fixed-taps", "automation",
      "Auto clicker / `adb shell input tap`: identical coordinates, fixed 50 ms press, fixed "
@@ -116,12 +116,23 @@ VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
      0, 0, sc.human_mixed(seed=99), {}),
 
     ("availability-insufficient-gestures", "boundary",
-     "5 human taps, below minimumGestures. Must be UNKNOWN/INSUFFICIENT_DATA.",
-     W, H, sc.human_taps_only(16, 5), {}),
+     "2 human taps, below minimumGestures (3). Must be UNKNOWN/INSUFFICIENT_DATA.",
+     W, H, sc.human_taps_only(16, 2), {}),
+
+    ("boundary-three-gestures", "boundary",
+     "3 human taps: at minimumGestures, but no behavioral signal has enough input yet, so only "
+     "environment is AVAILABLE. The confidence floor -- not the gesture count -- must withhold "
+     "the verdict: UNKNOWN/LOW_CONFIDENCE.",
+     W, H, sc.human_taps_only(17, 3), {}),
+
+    ("boundary-earliest-verdict", "boundary",
+     "4 human taps: the earliest gestureCount at which timing and repetition can be AVAILABLE, "
+     "and therefore the first report the engine is allowed to classify. Must be HUMAN.",
+     W, H, sc.human_taps_only(18, 4), {}),
 
     ("availability-cancelled-gestures", "availability",
      "12 gestures, every other one terminated by CANCEL. Cancelled gestures must be excluded "
-     "from gestureCount and from every feature, leaving 6 usable -- below minimumGestures.",
+     "from gestureCount and from every feature, leaving 6 usable.",
      W, H, sc.cancelled_gestures(), {}),
 ]
 

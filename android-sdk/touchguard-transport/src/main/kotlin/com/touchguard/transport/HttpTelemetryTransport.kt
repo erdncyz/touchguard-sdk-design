@@ -34,6 +34,9 @@ import javax.crypto.spec.SecretKeySpec
  * one, and a disk-backed outbox of behavioral aggregates is a privacy liability the local analysis
  * does not need. A reporting failure is not a detection failure — `TouchGuard` keeps classifying
  * locally either way (§53).
+ *
+ * The one report never held back is the one that says the user just signed in or out: it is not
+ * interchangeable with a fresher one, so the rate gate lets it through.
  */
 public class HttpTelemetryTransport(
     private val configuration: Configuration,
@@ -133,7 +136,12 @@ public class HttpTelemetryTransport(
         }
 
         val attemptedAt = now()
-        if (!reserveSlot(attemptedAt)) return false
+        // A login or a logout is exempt from the gate. Ambient reports are interchangeable — dropping
+        // one costs a slightly staler score — but an identity change is the one thing the server
+        // cannot infer, and it arrives exactly when the gate is most likely to be closed, right after
+        // the burst of gestures that got the person through the sign-in screen. It still spends the
+        // slot, so it cannot be used to report faster than the interval allows.
+        if (!reserveSlot(attemptedAt, force = payload.isIdentityChange)) return false
 
         val body = try {
             TelemetryEnvelope.encode(payload)
@@ -197,10 +205,13 @@ public class HttpTelemetryTransport(
      *
      * The slot is spent on the *attempt*, not on success: gating only successes would let a server
      * that is down be retried on every analysis, several times a second, for as long as it is down.
+     *
+     * [force] takes the slot even if the gate is closed, for the identity-change report that must not
+     * be dropped.
      */
-    private suspend fun reserveSlot(instant: Long): Boolean = state.withLock {
+    private suspend fun reserveSlot(instant: Long, force: Boolean = false): Boolean = state.withLock {
         val next = nextAttemptAt
-        if (next != null && instant < next) return@withLock false
+        if (!force && next != null && instant < next) return@withLock false
         nextAttemptAt = instant + configuration.minimumReportIntervalMillis
         true
     }

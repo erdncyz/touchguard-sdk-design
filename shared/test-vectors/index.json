@@ -26,8 +26,8 @@
       "name": "human-thin-sample",
       "category": "boundary",
       "classification": "HUMAN",
-      "gestureCount": 14,
-      "sampleCount": 54
+      "gestureCount": 5,
+      "sampleCount": 16
     },
     {
       "name": "bot-fixed-taps",
@@ -124,13 +124,27 @@
       "name": "availability-insufficient-gestures",
       "category": "boundary",
       "classification": "UNKNOWN",
-      "gestureCount": 5,
-      "sampleCount": 17
+      "gestureCount": 2,
+      "sampleCount": 6
+    },
+    {
+      "name": "boundary-three-gestures",
+      "category": "boundary",
+      "classification": "UNKNOWN",
+      "gestureCount": 3,
+      "sampleCount": 10
+    },
+    {
+      "name": "boundary-earliest-verdict",
+      "category": "boundary",
+      "classification": "HUMAN",
+      "gestureCount": 4,
+      "sampleCount": 16
     },
     {
       "name": "availability-cancelled-gestures",
       "category": "availability",
-      "classification": "UNKNOWN",
+      "classification": "HUMAN",
       "gestureCount": 6,
       "sampleCount": 47
     }

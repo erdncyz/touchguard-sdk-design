@@ -154,6 +154,26 @@ final class HTTPTelemetryTransportTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testALoginIsNotHeldBackByTheGateButStillSpendsTheSlot() async throws {
+        let clock = TestClock()
+        let sender = FakeSender()
+        let transport = HTTPTelemetryTransport(
+            .test(interval: 5), keyProvider: FakeKeyProvider(), sender: sender, now: clock.nowProvider
+        )
+
+        let ambient = await transport.send(Payloads.balanced())
+        clock.advance(1)
+        let login = await transport.send(Payloads.balanced(userId: "uid_9", identityChange: true))
+        clock.advance(1)
+        let tooSoon = await transport.send(Payloads.balanced(userId: "uid_9"))
+        let count = await sender.requestCount
+
+        XCTAssertTrue(ambient)
+        XCTAssertTrue(login, "a login is the only carrier of who is on the device; it cannot be dropped")
+        XCTAssertFalse(tooSoon, "and it spends the slot, so no burst follows it")
+        XCTAssertEqual(count, 2)
+    }
+
     func testRetryAfterIsHonoured() async throws {
         let clock = TestClock()
         let sender = FakeSender([

@@ -7,9 +7,11 @@ session — so they are tested as data relationships rather than as endpoint res
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 
+from app.ingest import IDENTITY_REORDER_WINDOW
 from app.models import AnalysisResult, Installation, Session, User
 
 from .conftest import Api, balanced_payload, make_settings, open_session, payload
@@ -137,6 +139,109 @@ def test_logging_back_in_reattaches_the_same_installation(api, db_session):
     user = db_session.scalar(select(User).where(User.external_user_id == "user_f"))
     assert db_session.get(Installation, installation_id).user_id == user.id
     assert db_session.scalar(select(func.count()).select_from(Installation)) == 1
+
+def test_a_logout_is_not_undone_by_a_logged_in_report_that_arrives_after_it(api, db_session):
+    """The reason a logged-out device used to sit in the console as still signed in.
+
+    Tapping "log out" completes a gesture, so the SDK has a logged-in report in flight at the moment
+    the logout report is sent. They are separate requests and nothing orders them, so the logged-in
+    one can land second — and last-write-wins would then re-attach the person who just left. The
+    client clock says which report was made first, and that is what decides.
+    """
+    installation_id = uuid.uuid4()
+    tapped_at = int(datetime.now(UTC).timestamp() * 1000)
+
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id="user_g",
+            session_id=uuid.uuid4(),
+            clientTimestamp=tapped_at,
+        )
+    )
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id=None,
+            session_id=uuid.uuid4(),
+            clientTimestamp=tapped_at + 40,
+        )
+    )
+    # The gesture report, delayed in the network and arriving after the logout it preceded.
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id="user_g",
+            session_id=uuid.uuid4(),
+            clientTimestamp=tapped_at,
+        )
+    )
+
+    user = db_session.scalar(select(User).where(User.external_user_id == "user_g"))
+    assert db_session.get(Installation, installation_id).user_id is None
+    # The late report is still stored, and still attributed to the user who made it. Only the
+    # question of who is signed in *now* ignores it.
+    assert sum(r.user_id == user.id for r in db_session.scalars(select(AnalysisResult))) == 2
+
+def test_a_login_is_not_undone_by_an_anonymous_report_that_arrives_after_it(api, db_session):
+    """The mirror image: the same race, the other way round, which is what a user sees as
+    "I logged in and the console still says logged out"."""
+    installation_id = uuid.uuid4()
+    opened_at = int(datetime.now(UTC).timestamp() * 1000)
+
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id="user_h",
+            session_id=uuid.uuid4(),
+            clientTimestamp=opened_at + 40,
+        )
+    )
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id=None,
+            session_id=uuid.uuid4(),
+            clientTimestamp=opened_at,
+        )
+    )
+
+    user = db_session.scalar(select(User).where(User.external_user_id == "user_h"))
+    assert db_session.get(Installation, installation_id).user_id == user.id
+
+def test_a_device_whose_clock_ran_backwards_is_not_stuck_with_the_wrong_user(api, db_session):
+    """Out-of-order is only believed while the device is actively reporting.
+
+    A phone whose clock jumps back a day would otherwise never be able to change hands again: every
+    report it made would look older than the one on record. After a quiet interval the newest report
+    wins regardless of what its clock claims.
+    """
+    installation_id = uuid.uuid4()
+    now_ms = int(datetime.now(UTC).timestamp() * 1000)
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id="user_i",
+            session_id=uuid.uuid4(),
+            clientTimestamp=now_ms,
+        )
+    )
+    # The window is measured from when the server last heard from the device, so age it by hand.
+    installation = db_session.get(Installation, installation_id)
+    installation.last_seen_at = datetime.now(UTC) - IDENTITY_REORDER_WINDOW - timedelta(seconds=1)
+    db_session.commit()
+
+    api.post(
+        payload(
+            installation_id=installation_id,
+            user_id=None,
+            session_id=uuid.uuid4(),
+            clientTimestamp=now_ms - 86_400_000,
+        )
+    )
+
+    db_session.expire_all()
+    assert db_session.get(Installation, installation_id).user_id is None
 
 def test_a_session_id_cannot_be_grafted_onto_another_installation(api, db_session):
 

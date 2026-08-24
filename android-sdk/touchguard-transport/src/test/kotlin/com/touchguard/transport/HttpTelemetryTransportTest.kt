@@ -163,6 +163,32 @@ class HttpTelemetryTransportTest {
     }
 
     /**
+     * A login is the one report that cannot be replaced by a fresher one, and it arrives exactly when
+     * the gate is most likely to be shut — right after the gestures that got the person through the
+     * sign-in screen. If it is dropped, the server keeps attributing the device to whoever it last
+     * heard about, which is a logged-out install that has in fact logged in.
+     */
+    @Test
+    fun `a login is not held back by the gate but still spends the slot`() = runTest {
+        var clock = 1_000_000L
+        val sender = FakeSender()
+        val transport = HttpTelemetryTransport(
+            configuration(intervalMillis = 5_000), FakeKeyProvider(), sender, now = { clock },
+        )
+
+        assertTrue(transport.send(Payloads.strict()))
+
+        clock += 1_000
+        assertTrue(transport.send(Payloads.balanced().copy(isIdentityChange = true)))
+
+        // And it did take the slot: the next ambient report waits, so this is not a way around the rate
+        // limit.
+        clock += 1_000
+        assertFalse(transport.send(Payloads.strict()))
+        assertEquals(2, sender.requestCount)
+    }
+
+    /**
      * The slot is spent on the attempt, not on success. Gating only successes would let a server that
      * is down be retried on every analysis — several times a second — for as long as it is down.
      */

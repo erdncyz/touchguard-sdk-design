@@ -199,6 +199,11 @@ public object TouchGuard {
      *
      * Changing to a different user rotates the session and clears history: person A's behavior must
      * never become evidence about person B.
+     *
+     * It also reports immediately, if reporting is enabled. A login is not something the server can
+     * infer from behavior, and the next ordinary report may be a long way off — the history was just
+     * cleared, so it waits on a gesture that a person who signs in and then reads a screen never
+     * makes. Without this the device stays attributed to whoever the last report named.
      */
     @JvmStatic
     public fun setUserId(userId: String?) {
@@ -210,6 +215,7 @@ public object TouchGuard {
                 this.userId = trimmed
                 sessions?.rotate()
             }
+            reportIdentityChange()
         } catch (t: Throwable) {
             Log.w("setUserId failed", t)
         }
@@ -423,7 +429,30 @@ public object TouchGuard {
         }
     }
 
-    private fun report(result: TouchGuardResult, analysis: AnalysisResult) {
+    /**
+     * Reports who is on the device now, rather than waiting for the next gesture to mention it.
+     *
+     * The analysis is whatever the engine can say about a history that was just cleared — an
+     * `UNKNOWN` verdict, most likely. That is not the point of the report; the identity is.
+     */
+    private fun reportIdentityChange() {
+        val a = analyzer ?: return
+        val s = scope ?: return
+        s.launch {
+            val result = a.evaluateNow(
+                screen = currentGeometry(),
+                config = detectionConfig,
+                accessibilityActive = accessibility?.isActive() ?: false,
+            ) ?: return@launch
+            report(toResult(result, null), result, identityChange = true)
+        }
+    }
+
+    private fun report(
+        result: TouchGuardResult,
+        analysis: AnalysisResult,
+        identityChange: Boolean = false,
+    ) {
         if (!config.enableRemoteReporting) return
         if (config.privacyMode == PrivacyMode.OFF) return
         val s = scope ?: return
@@ -440,7 +469,13 @@ public object TouchGuard {
                         .associate { it.key.name to it.value },
                     contextFlags = contextFlags(analysis),
                     sessionStartedAt = sessions?.startedAtMillis,
+                    isIdentityChange = identityChange,
                 )
+                // A payload names the identity that was in force when it was built. If the user has
+                // signed in or out since then, sending it now would tell the server the device
+                // belongs to whoever it used to belong to — and the server believes the newest
+                // report it receives. Drop it instead.
+                if (payload.userId != synchronized(lock) { userId }) return@launch
                 currentTransport.send(payload)
             } catch (t: Throwable) {
 

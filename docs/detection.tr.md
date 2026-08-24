@@ -12,7 +12,7 @@ Bu nedenle algılama "bu dokunuş bir bot mu?" sorusundan ibaret değildir — t
 
 Bunu izleyen iki kural vardır ve bunlar iyi niyetlere bırakılmak yerine yapısal olarak uygulanır:
 
-- **Asla tek bir dokunuş üzerinden karar vermeyin.** `minimumGestures` (varsayılan 10) değerinin altında, yanıt `UNKNOWN` (BİLİNMİYOR) olur.
+- **Asla tek bir dokunuş üzerinden karar vermeyin.** `minimumGestures` (varsayılan 3) değerinin altında yanıt `UNKNOWN` (BİLİNMİYOR) olur — ve pratikte 4. hareketten önce hiçbir şey sınıflandırılmaz, çünkü herhangi bir davranışsal sinyalin güven tabanını aşmaya yetecek girdiye kavuştuğu ilk sayı odur.
 - **Asla tek bir sinyal üzerinden karar vermeyin.** `AUTOMATION` (OTOMASYON) kararına varılabilmesi için en az iki bağımsız sinyalin birbirinden bağımsız olarak 0.70'i aşması gerekir.
 
 ## Koordinat uzayı: köşegen birimleri
@@ -110,7 +110,7 @@ repetition AVAILABLE and repetition ≥ 0.95 and dupGestureFraction ≥ 0.60
 
 Güven (Confidence), **skordan bağımsız** olarak hesaplanır — "ne kadar suçlu (guilty)?" sorusuna değil, "ne kadar biliyoruz?" sorusuna cevap verir. Aşağıdakilerin ağırlıklı geometrik ortalamasıdır:
 
-- `sampleSufficiency` 0.40 — `gestureCount / 30`
+- `sampleSufficiency` 0.40 — `gestureCount / 8`
 - `signalCoverage` 0.25 — toplam ağırlık üzerinden mevcut ağırlık
 - `signalAgreement` 0.20 — `1 − 0.5·clamp01(sd / 0.50)`, `[0.5, 1.0]` ile sınırlandırılmış
 - `gestureDiversity` 0.15
@@ -121,7 +121,7 @@ Düşük güvene (confidence) sahip yüksek bir skor `UNKNOWN` (BİLİNMİYOR) v
 
 ## Erişilebilirlik sönümlemesi
 
-Aktif bir yardımcı servis (assistive service) ile: `effectiveMinimumGestures` × 3, `confidence` × 0.6.
+Aktif bir yardımcı servis (assistive service) ile: `effectiveMinimumGestures` × 3, `confidence` × 0.5.
 
 Sönümleme (damping) skora **değil**, güvene (confidence) yansır. Skoru bastırmak, bu oturumları `HUMAN` (İNSAN) olarak yeniden etiketlerdi — yardımcı etkinlikler gerçekten sentetik olduğundan motorun henüz kazanmadığı bir iddia. Güveni (confidence) düşürmek, dürüst bir cevap olan `UNKNOWN` (BİLİNMİYOR) üretir.
 
@@ -145,14 +145,16 @@ Varsayılan eşik değerlerinde `shared/tools/probe.py` tarafından ölçülmü�
 |---|---|---|---|
 | human-mixed | HUMAN | 0.019 | 0.995 |
 | fp-same-button-32x | HUMAN | 0.137 | 0.909 |
-| fp-repeated-scrolling | HUMAN | 0.177 | 0.774 |
-| fp-fast-human-tapper | HUMAN | 0.189 | — |
+| fp-repeated-scrolling | HUMAN | 0.177 | 0.877 |
+| fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
-| fp-accessibility-user | UNKNOWN | 0.305 | 0.451 |
-| bot-jittered-taps | **UNKNOWN (bilinen kaçırma)** | 0.730 | 0.758 |
-| bot-record-replay | AUTOMATION | 0.900 | 0.690 |
-| bot-linear-swipes | AUTOMATION | 0.956 | 0.637 |
-| bot-fixed-taps | AUTOMATION | 1.000 | 0.831 |
+| fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
+| bot-jittered-taps | **UNKNOWN (bilinen kaçırma)** | 0.730 | 0.829 |
+| bot-record-replay | AUTOMATION | 0.900 | 0.811 |
+| bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
+| bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
+| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
+| boundary-4-taps | HUMAN | 0.168 | 0.585 |
 
 En kötü insan skoru, 0.30'luk bir `humanThreshold` (insan eşiği) değerine karşı 0.207'dir — 0.09 marj. **Koruma takımı (guard suite) genelinde sıfır yanlış pozitif (false positive).**
 

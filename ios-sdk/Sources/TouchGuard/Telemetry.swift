@@ -34,6 +34,16 @@ public struct TelemetryPayload: Sendable {
     public let modelVersion: String
     public let specVersion: Int
 
+    /// True when this report exists because the user signed in or out, rather than because a gesture
+    /// was analyzed.
+    ///
+    /// Local to the transport and *not* part of the envelope — the schema names no such property and
+    /// forbids unknown ones. A transport that throttles must let these through: every other report
+    /// can be dropped in favor of a fresher one, but this is the only report that carries a change of
+    /// identity, and dropping it leaves the server attributing the device to whoever it last heard
+    /// about.
+    public let isIdentityChange: Bool
+
     init(
         schemaVersion: Int = 1,
         userId: String?,
@@ -54,6 +64,7 @@ public struct TelemetryPayload: Sendable {
         signals: [String: SignalReading]?,
         gestureTypeCounts: [String: Int]?,
         contextFlags: [String: Bool]?,
+        isIdentityChange: Bool = false,
         sdkVersion: String = TouchGuardConfig.sdkVersion,
         modelVersion: String = DetectionConfig.modelVersion,
         specVersion: Int = DetectionConfig.specVersion
@@ -77,6 +88,7 @@ public struct TelemetryPayload: Sendable {
         self.signals = signals
         self.gestureTypeCounts = gestureTypeCounts
         self.contextFlags = contextFlags
+        self.isIdentityChange = isIdentityChange
         self.sdkVersion = sdkVersion
         self.modelVersion = modelVersion
         self.specVersion = specVersion
@@ -112,7 +124,8 @@ func buildPayload(
     signals: [String: SignalReading],
     gestureTypeCounts: [String: Int],
     contextFlags: [String: Bool],
-    sessionStartedAt: Int64?
+    sessionStartedAt: Int64?,
+    isIdentityChange: Bool = false
 ) -> TelemetryPayload {
     // STRICT withholds the behavioral aggregates entirely. Same code path, one branch, so there is
     // no second place where a mode could be forgotten.
@@ -135,7 +148,8 @@ func buildPayload(
         action: result.action,
         signals: behavioral ? signals : nil,
         gestureTypeCounts: behavioral ? gestureTypeCounts : nil,
-        contextFlags: behavioral ? contextFlags : nil
+        contextFlags: behavioral ? contextFlags : nil,
+        isIdentityChange: isIdentityChange
     )
 }
 

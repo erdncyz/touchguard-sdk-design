@@ -2,7 +2,7 @@
 
 *[English](detection-spec.md)*
 
-**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.0.0` · **schemaVersion:** `1`
+**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.1.0` · **schemaVersion:** `1`
 **Durum:** KURAL KOYUCU (NORMATİF). Bu belge, algılama motoru için tek doğruluk kaynağıdır.
 
 Kotlin (`touchguard-core`) ve Swift (`TouchGuardCore`) uygulamaları *bu* belgenin bağımsız portlarıdır (uyarlamalarıdır). Aralarında uyuşmazlık olduğunda, bu belge geçerli sayılır. Platformlar arası denklik (parity), `shared/test-vectors/` tarafından üretilen her sinyalde, `automationScore` üzerinde ve `confidence` üzerinde **±0.001** mutlak toleransla zorunlu kılınmıştır; `classification` tam olarak eşleşmelidir.
@@ -318,7 +318,7 @@ V1'deki **tek** belirleyici (decisive) geçersiz kılma budur. Yenileri aynı ç
 
 | Bileşen | Ağırlık | Formül |
 |---|---|---|
-| `sampleSufficiency` (örneklem yeterliliği) | 0.40 | `clamp01(gestureCount / 30)` |
+| `sampleSufficiency` (örneklem yeterliliği) | 0.40 | `clamp01(gestureCount / 8)` |
 | `signalCoverage` (sinyal kapsamı) | 0.25 | `availableWeight` (ağırlıklar toplamı 1'dir, yani bu zaten bir kesirdir) |
 | `signalAgreement` (sinyal uyumu) | 0.20 | `1 − 0.5·clamp01( sd(available rᵢ) / 0.50 )`, yani `[0.5, 1.0]` aralığına bağlı; yalnızca bir sinyal AVAILABLE ise **0.5** |
 | `gestureDiversity` (jest çeşitliliği) | 0.15 | `clamp01(distinctGestureTypes / 2)` |
@@ -331,8 +331,9 @@ Bu **ağırlıklı geometrik** bir ortalamadır, böylece çökmüş herhangi bi
 
 `signalAgreement`, 0'a ulaşmasına izin verilmek yerine kasıtlı olarak **0.5'te aşağıdan sınırlandırılmıştır (bounded below)**. Sinyaller arasındaki anlaşmazlık bir veto değil, hafif bir uyarıdır (caution). Sınırlandırılmamış bir dağılım cezası (dispersion penalty), §6.1'de zaten yapısal olarak zorunlu kılınan doğrulama (corroboration) gerekliliğini çifte sayardı (double-counts), ve geometrik ortalama ile kombinasyon halinde, tek bir muhalif sinyale sahip olan *herhangi bir* oturumu kalıcı olarak sınıflandırılamaz (unclassifiable) hale getirirdi — bu muhalefetin sadece kendi boyutu üzerinde düşük risk raporlayan dürüst bir sinyal olduğu oturumlar dahil.
 
-`sampleSufficiency`, `minimumGestures` varsayılanı 10 iken **30** jestte 1.0'a ulaşır.
-Bu boşluk kasıtlıdır: 10 jest, herhangi bir şey söylemek için zemindir (floor), ancak yayınlanan jest parmak izi (fingerprinting) uygulaması, *resmi (formal)* bir sınıflandırmadan önce ≥ 30 kaydırma (veya ≥ 50 dokunuş) gerektirir. 10 ile 30 jest arasında motor, `confidence` zemin tabanı yoluyla çoğunlukla `UNKNOWN` döndürür, ki bu miktar kanıt için doğru cevap budur.
+`sampleSufficiency`, `minimumGestures` varsayılanı 3 iken **8** jestte 1.0'a ulaşır. Bu boşluk kasıtlıdır ve iki sayının da bu kadar küçük olması da kasıtlıdır: 30 jestten sonra gelen bir karar, korumakla görevli olduğu şey çoktan olup bittikten sonra gelir. Motorun ne zaman konuşabileceğine gerçekte karar veren şey `minimumGestures` değildir — §5'teki minimum girdi aritmetiğidir. 3 jestte yalnızca `environment` mevcut olabilir, dolayısıyla `signalCoverage` 0.10'dur ve `confidence` ≈0.30'u geçemez; skor ne derse desin rapor `UNKNOWN` / `LOW_CONFIDENCE` olur. Davranışsal kanıtın ilk kez var olduğu jest **4.** jesttir (`timing` ≥ 4 jest, `repetition` ≥ 6 aynı-tür çift = 4 aynı-tür jest ister) ve kapsamı 0.66'ya, güveni 0.50 tabanının üzerine çıkarır. Yani pratikte: 4. jestten önce hiçbir şey, 4. jestten itibaren kanıtlar uyuştuğunda bir karar, uyuşmadığında `UNKNOWN`.
+
+Bu nedenle `minimumGestures = 3` güvene değil, **aritmetiğe** konmuş bir tabandır — erken kararı tutan şey güven kapısıdır ve bunu, jest sayısı gibi kalite hakkında hiçbir şey söylemeyen bir ölçüt yerine gerçekten mevcut olan kanıta bakarak yapar. Eski, daha ihtiyatlı davranışı isteyen entegratörler `minimumGestures`'ı değil `minimumConfidence` ve `confidenceFullSampleCount`'u geri yükseltir; yayınlanan jest parmak izi uygulamasının *resmi* bir kimlik iddiasından önce istediği ≥ 30 kaydırma, "bu telefonu bir insan mı tutuyor" sorusundan daha katı bir soruya aittir.
 
 ### 7.1 Erişilebilirlik (Accessibility) yönetimi
 
@@ -342,8 +343,10 @@ Yardımcı servisler (TalkBack, Switch Access, VoiceOver, Switch Control, Assist
 
 ```
 effectiveMinimumGestures = minimumGestures × 3            (ACCESSIBILITY_SAMPLE_MULTIPLIER)
-confidence               = confidence × 0.6               (ACCESSIBILITY_CONFIDENCE_FACTOR)
+confidence               = confidence × 0.5               (ACCESSIBILITY_CONFIDENCE_FACTOR)
 ```
+
+Sönümleme çarpanı bağımsız olarak seçilmez, **`minimumConfidence`'a göre tanımlanır**: `accessibilityConfidenceFactor × 1.0 ≤ minimumConfidence` koşulu sağlanmalıdır, böylece hiçbir yardımcı servis oturumu mükemmel güvende bile sınıflandırılamaz. Güven tabanının 0.50'ye düşürülmesiyle çarpanın da 0.50'ye düşürülmesinin nedeni budur. Birini yeniden kalibre eden, diğerini de yeniden kalibre etmek zorundadır; çarpanı tabanın üzerinde bırakmak, sabit aralıklı betiklenmiş bir akışın VoiceOver açık bir cihazda `AUTOMATION` olarak raporlanmaya başlaması demektir ve bu, bu motorun üretebileceği tek en kötü sonuçtur. §9 varsayılanlarıyla yardımcı servis tabanı 9 jesttir ve sönümlenmiş güven en fazla 0.50 − ε olabilir.
 
 Sönümleme (damping) **skora değil, güvene (confidence)** iner. Skoru bastırmak, bu oturumları sessizce `HUMAN` olarak yeniden etiketlemek olurdu — motorun hak etmediği (earned) bir iddia. Güveni (confidence) azaltmak, onları dürüst (truthful) ifade olan `UNKNOWN`'a taşır: *bu girdi akışı bu motor tarafından davranışsal olarak yorumlanamaz.* Erişilebilirlik durumu bir bağlam (context) bayrağı olarak raporlanır, böylece bir entegratör kendi politikasını uygulayabilir.
 
@@ -368,10 +371,10 @@ Asimetriye dikkat edin: `AUTOMATION`, `automationThreshold`'da veya üzerinde bi
 Yukarıdaki hiçbir şey koda gömülü (hardcoded) olamaz (özet belgenin §47'si). Varsayılanlar:
 
 ```
-minimumGestures                  = 10
+minimumGestures                  = 3
 humanThreshold                   = 0.30
 automationThreshold              = 0.75
-minimumConfidence                = 0.60
+minimumConfidence                = 0.50
 maxGestureHistory                = 100
 sessionTimeoutMinutes            = 30
 corroborationSignalMin           = 0.70
@@ -381,9 +384,9 @@ decisiveDupGestureMin            = 0.60
 decisiveMinPairs                 = 12
 decisiveMinGestures              = 8
 decisiveScoreFloor               = 0.90
-confidenceFullSampleCount        = 30
+confidenceFullSampleCount        = 8
 accessibilitySampleMultiplier    = 3
-accessibilityConfidenceFactor    = 0.60
+accessibilityConfidenceFactor    = 0.50
 signalWeights = { timing: 0.28, repetition: 0.28, trajectory: 0.22,
                   coordinate: 0.12, environment: 0.10 }
 ```

@@ -1,7 +1,7 @@
 {
   "name": "availability-cancelled-gestures",
   "specVersion": 1,
-  "description": "12 gestures, every other one terminated by CANCEL. Cancelled gestures must be excluded from gestureCount and from every feature, leaving 6 usable -- below minimumGestures.",
+  "description": "12 gestures, every other one terminated by CANCEL. Cancelled gestures must be excluded from gestureCount and from every feature, leaving 6 usable.",
   "category": "availability",
   "screen": {
     "width": 1440,
@@ -434,8 +434,8 @@
     }
   ],
   "expected": {
-    "classification": "UNKNOWN",
-    "classificationReason": "INSUFFICIENT_DATA",
+    "classification": "HUMAN",
+    "classificationReason": "SCORE_HUMAN",
     "gestureCount": 6,
     "gestureTypes": {
       "TAP": 6
@@ -462,6 +462,6 @@
       }
     },
     "automationScore": 0.039,
-    "confidence": 0.44
+    "confidence": 0.746
   }
 }

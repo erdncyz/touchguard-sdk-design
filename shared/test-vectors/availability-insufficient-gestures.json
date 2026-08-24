@@ -1,7 +1,7 @@
 {
   "name": "availability-insufficient-gestures",
   "specVersion": 1,
-  "description": "5 human taps, below minimumGestures. Must be UNKNOWN/INSUFFICIENT_DATA.",
+  "description": "2 human taps, below minimumGestures (3). Must be UNKNOWN/INSUFFICIENT_DATA.",
   "category": "boundary",
   "screen": {
     "width": 1440,
@@ -62,122 +62,21 @@
       "y": 699.101454,
       "pressure": 0.364023,
       "major": 9.642974
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 2.346836,
-      "x": 1013.708849,
-      "y": 1570.353945,
-      "pressure": 0.321123,
-      "major": 10.557132
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 2.422447,
-      "x": 1012.782514,
-      "y": 1569.475747,
-      "pressure": 0.60814,
-      "major": 13.54584
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 2.498058,
-      "x": 1016.380355,
-      "y": 1569.270446,
-      "pressure": 0.337086,
-      "major": 10.883226
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 3.443203,
-      "x": 300.210122,
-      "y": 1426.543542,
-      "pressure": 0.307839,
-      "major": 9.861771
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 3.492374,
-      "x": 302.293025,
-      "y": 1427.581833,
-      "pressure": 0.656432,
-      "major": 12.61334
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 3.541544,
-      "x": 298.36862,
-      "y": 1428.712106,
-      "pressure": 0.33437,
-      "major": 11.712501
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 4.549946,
-      "x": 737.58199,
-      "y": 2286.479434,
-      "pressure": 0.346253,
-      "major": 12.228233
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 4.570067,
-      "x": 739.640063,
-      "y": 2286.332232,
-      "pressure": 0.528389,
-      "major": 13.329143
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 4.590187,
-      "x": 737.962199,
-      "y": 2284.566622,
-      "pressure": 0.656537,
-      "major": 13.725542
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 4.610308,
-      "x": 738.635172,
-      "y": 2288.877441,
-      "pressure": 0.511962,
-      "major": 13.870948
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 4.630428,
-      "x": 734.708419,
-      "y": 2284.479751,
-      "pressure": 0.298593,
-      "major": 11.05236
     }
   ],
   "expected": {
     "classification": "UNKNOWN",
     "classificationReason": "INSUFFICIENT_DATA",
-    "gestureCount": 5,
+    "gestureCount": 2,
     "gestureTypes": {
-      "TAP": 5
+      "TAP": 2
     },
     "signals": {
       "timing": {
-        "availability": "AVAILABLE",
-        "value": 0.199
+        "availability": "UNKNOWN"
       },
       "repetition": {
-        "availability": "AVAILABLE",
-        "value": 0.0
+        "availability": "UNKNOWN"
       },
       "trajectory": {
         "availability": "UNKNOWN"
@@ -190,7 +89,7 @@
         "value": 0.0
       }
     },
-    "automationScore": 0.084,
-    "confidence": 0.387
+    "automationScore": 0.0,
+    "confidence": 0.253
   }
 }

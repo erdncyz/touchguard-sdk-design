@@ -21,13 +21,13 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 SPEC_VERSION = 1
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "1.1.0"
 
 DEFAULT_CONFIG: Dict[str, object] = {
-    "minimumGestures": 10,
+    "minimumGestures": 3,
     "humanThreshold": 0.30,
     "automationThreshold": 0.75,
-    "minimumConfidence": 0.60,
+    "minimumConfidence": 0.50,
     "maxGestureHistory": 100,
     "corroborationSignalMin": 0.70,
     "corroborationRequiredSignals": 2,
@@ -37,9 +37,9 @@ DEFAULT_CONFIG: Dict[str, object] = {
     "decisiveMinPairs": 12,
     "decisiveMinGestures": 8,
     "decisiveScoreFloor": 0.90,
-    "confidenceFullSampleCount": 30,
+    "confidenceFullSampleCount": 8,
     "accessibilitySampleMultiplier": 3,
-    "accessibilityConfidenceFactor": 0.60,
+    "accessibilityConfidenceFactor": 0.50,
     "signalWeights": {
         "timing": 0.28,
         "repetition": 0.28,

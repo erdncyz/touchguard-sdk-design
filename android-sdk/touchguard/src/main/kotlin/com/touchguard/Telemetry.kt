@@ -36,6 +36,17 @@ public data class TelemetryPayload(
     val signals: Map<String, SignalReading>?,
     val gestureTypeCounts: Map<String, Int>?,
     val contextFlags: Map<String, Boolean>?,
+    /**
+     * True when this report exists because the user signed in or out, rather than because a gesture
+     * was analyzed.
+     *
+     * Local to the transport and *not* part of the envelope — the schema names no such property and
+     * forbids unknown ones. A transport that throttles must let these through: every other report can
+     * be dropped in favor of a fresher one, but this is the only report that carries a change of
+     * identity, and dropping it leaves the server attributing the device to whoever it last heard
+     * about.
+     */
+    val isIdentityChange: Boolean = false,
     val sdkVersion: String = TouchGuardConfig.SDK_VERSION,
     val modelVersion: String = DetectionConfig.MODEL_VERSION,
     val specVersion: Int = DetectionConfig.SPEC_VERSION,
@@ -72,6 +83,7 @@ internal fun buildPayload(
     gestureTypeCounts: Map<String, Int>,
     contextFlags: Map<String, Boolean>,
     sessionStartedAt: Long?,
+    isIdentityChange: Boolean = false,
 ): TelemetryPayload = TelemetryPayload(
     userId = result.userId,
     installationId = result.installationId,
@@ -93,6 +105,7 @@ internal fun buildPayload(
     signals = if (mode == PrivacyMode.BALANCED) signals else null,
     gestureTypeCounts = if (mode == PrivacyMode.BALANCED) gestureTypeCounts else null,
     contextFlags = if (mode == PrivacyMode.BALANCED) contextFlags else null,
+    isIdentityChange = isIdentityChange,
 )
 
 /** Availability travels with every signal value; a null value must not be read as zero risk. */

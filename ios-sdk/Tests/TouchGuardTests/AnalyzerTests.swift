@@ -72,7 +72,7 @@ final class AnalyzerTests: XCTestCase {
     }
 
     func testTooFewGesturesYieldsUnknownRatherThanAGuess() {
-        let analyzer = Analyzer(history: history(fixedTaps(4)), clock: FakeClock(uptime: 0))
+        let analyzer = Analyzer(history: history(fixedTaps(2)), clock: FakeClock(uptime: 0))
         let result = analyzer.evaluateNow(
             screen: screen, config: DetectionConfig(), accessibilityActive: false
         )
@@ -132,10 +132,10 @@ final class AnalyzerTests: XCTestCase {
         let (fixed, problems) = broken.validated()
 
         XCTAssertGreaterThanOrEqual(problems.count, 3, "the violations must be reported, not swallowed")
-        XCTAssertEqual(fixed.minimumGestures, 10)
+        XCTAssertEqual(fixed.minimumGestures, 3)
         XCTAssertEqual(fixed.humanThreshold, 0.30)
         XCTAssertEqual(fixed.automationThreshold, 0.75)
-        XCTAssertEqual(fixed.minimumConfidence, 0.60)
+        XCTAssertEqual(fixed.minimumConfidence, 0.50)
 
         let analyzer = Analyzer(history: history(fixedTaps(24)), clock: FakeClock(uptime: 0))
         let result = analyzer.evaluateNow(screen: screen, config: fixed, accessibilityActive: false)

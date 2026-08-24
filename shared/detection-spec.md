@@ -1,6 +1,6 @@
 # TouchGuard Detection Specification
 
-**Spec version:** 1 · **modelVersion:** `1.0.0` · **schemaVersion:** `1`
+**Spec version:** 1 · **modelVersion:** `1.1.0` · **schemaVersion:** `1`
 **Status:** NORMATIVE. This document is the single source of truth for the detection engine.
 
 The Kotlin (`touchguard-core`) and Swift (`TouchGuardCore`) implementations are independent
@@ -445,7 +445,7 @@ of the score's value** — a high score with thin evidence must yield `UNKNOWN`,
 
 | Component | Weight | Formula |
 |---|---|---|
-| `sampleSufficiency` | 0.40 | `clamp01(gestureCount / 30)` |
+| `sampleSufficiency` | 0.40 | `clamp01(gestureCount / 8)` |
 | `signalCoverage` | 0.25 | `availableWeight` (weights sum to 1, so this is already a fraction) |
 | `signalAgreement` | 0.20 | `1 − 0.5·clamp01( sd(available rᵢ) / 0.50 )`, i.e. bounded to `[0.5, 1.0]`; **0.5** when only one signal is available |
 | `gestureDiversity` | 0.15 | `clamp01(distinctGestureTypes / 2)` |
@@ -465,11 +465,25 @@ combination with the geometric mean it made *any* session with one dissenting si
 permanently unclassifiable — including sessions where the dissent was simply an honest signal
 correctly reporting low risk on its own dimension.
 
-`sampleSufficiency` reaches 1.0 at **30** gestures while `minimumGestures` defaults to 10.
-The gap is intentional: 10 gestures is the floor for saying anything at all, but published
-gesture-fingerprinting practice requires ≥ 30 swipes (or ≥ 50 taps) before a *formal*
-classification. Between 10 and 30 gestures the engine mostly returns `UNKNOWN` by way of the
-confidence floor, which is the correct answer for that much evidence.
+`sampleSufficiency` reaches 1.0 at **8** gestures while `minimumGestures` defaults to 3. The
+gap is intentional, and so is how small both numbers are: a verdict that arrives after 30
+gestures arrives after the thing it was supposed to protect has already happened. What actually
+decides when the engine may speak is not `minimumGestures` — it is the arithmetic of §5's
+minimum inputs. At 3 gestures only `environment` can be available, so `signalCoverage` is 0.10
+and confidence cannot exceed ≈0.30; the report is `UNKNOWN` / `LOW_CONFIDENCE` no matter what
+the score says. The **4th** gesture is the first at which behavioral evidence exists at all
+(`timing` needs ≥ 4 gestures, `repetition` needs ≥ 6 same-type pairs = 4 same-type gestures),
+lifting coverage to 0.66 and confidence over the 0.50 floor. So in practice: nothing before
+gesture 4, a verdict from gesture 4 onward when the evidence agrees, and `UNKNOWN` whenever it
+does not.
+
+`minimumGestures = 3` is therefore a floor on *arithmetic*, not on trust — the confidence gate
+is what withholds early verdicts, and it does so on the actual evidence present rather than on
+a gesture count that says nothing about quality. Integrators who want the older, more
+conservative behavior raise `minimumConfidence` and `confidenceFullSampleCount` back up rather
+than raising `minimumGestures`; published gesture-fingerprinting practice asks for ≥ 30 swipes
+before a *formal* identity claim, which is a stricter question than "is a human holding this
+phone".
 
 ### 7.1 Accessibility handling
 
@@ -482,8 +496,17 @@ When `accessibilityActive`:
 
 ```
 effectiveMinimumGestures = minimumGestures × 3            (ACCESSIBILITY_SAMPLE_MULTIPLIER)
-confidence               = confidence × 0.6               (ACCESSIBILITY_CONFIDENCE_FACTOR)
+confidence               = confidence × 0.5               (ACCESSIBILITY_CONFIDENCE_FACTOR)
 ```
+
+The damping factor is **defined relative to `minimumConfidence`**, not chosen independently:
+`accessibilityConfidenceFactor × 1.0 ≤ minimumConfidence` must hold, so that no assistive
+session can be classified even at perfect confidence. That is why lowering the confidence floor
+to 0.50 lowered the factor to 0.50 with it. Anyone recalibrating one must recalibrate the
+other; leaving the factor above the floor is how a fixed-interval scripted stream starts being
+reported as `AUTOMATION` on a device with VoiceOver on, which is the single worst outcome this
+engine can produce. With the §9 defaults the assistive floor is 9 gestures and the damped
+confidence tops out at 0.50 − ε.
 
 Damping lands on **confidence, not on the score**. Suppressing the score would silently
 relabel these sessions `HUMAN` — a claim the engine has not earned. Reducing confidence moves
@@ -515,10 +538,10 @@ two corroborating strong signals **and** sufficient confidence **and** sufficien
 Nothing above may be hardcoded (§47 of the brief). Defaults:
 
 ```
-minimumGestures                  = 10
+minimumGestures                  = 3
 humanThreshold                   = 0.30
 automationThreshold              = 0.75
-minimumConfidence                = 0.60
+minimumConfidence                = 0.50
 maxGestureHistory                = 100
 sessionTimeoutMinutes            = 30
 corroborationSignalMin           = 0.70
@@ -528,9 +551,9 @@ decisiveDupGestureMin            = 0.60
 decisiveMinPairs                 = 12
 decisiveMinGestures              = 8
 decisiveScoreFloor               = 0.90
-confidenceFullSampleCount        = 30
+confidenceFullSampleCount        = 8
 accessibilitySampleMultiplier    = 3
-accessibilityConfidenceFactor    = 0.60
+accessibilityConfidenceFactor    = 0.50
 signalWeights = { timing: 0.28, repetition: 0.28, trajectory: 0.22,
                   coordinate: 0.12, environment: 0.10 }
 ```

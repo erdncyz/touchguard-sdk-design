@@ -66,10 +66,10 @@ public struct DetectionConfig: Sendable, Equatable {
     public var signalWeights: SignalWeights
 
     public init(
-        minimumGestures: Int = 10,
+        minimumGestures: Int = 3,
         humanThreshold: Double = 0.30,
         automationThreshold: Double = 0.75,
-        minimumConfidence: Double = 0.60,
+        minimumConfidence: Double = 0.50,
         maxGestureHistory: Int = 100,
         corroborationSignalMin: Double = 0.70,
         corroborationRequiredSignals: Int = 2,
@@ -78,9 +78,9 @@ public struct DetectionConfig: Sendable, Equatable {
         decisiveMinPairs: Int = 12,
         decisiveMinGestures: Int = 8,
         decisiveScoreFloor: Double = 0.90,
-        confidenceFullSampleCount: Int = 30,
+        confidenceFullSampleCount: Int = 8,
         accessibilitySampleMultiplier: Int = 3,
-        accessibilityConfidenceFactor: Double = 0.60,
+        accessibilityConfidenceFactor: Double = 0.50,
         signalWeights: SignalWeights = SignalWeights()
     ) {
         self.minimumGestures = minimumGestures
@@ -171,5 +171,5 @@ public struct DetectionConfig: Sendable, Equatable {
     private func inUnit(_ x: Double) -> Bool { !x.isNaN && x >= 0.0 && x <= 1.0 }
 
     public static let specVersion: Int = 1
-    public static let modelVersion: String = "1.0.0"
+    public static let modelVersion: String = "1.1.0"
 }

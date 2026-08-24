@@ -54,7 +54,7 @@ suite in front of you:
 TouchGuard.initialize(
     this,
     TouchGuardConfig(
-        detection = DetectionConfig(minimumGestures = 10, humanThreshold = 0.30, automationThreshold = 0.75),
+        detection = DetectionConfig(minimumGestures = 3, humanThreshold = 0.30, automationThreshold = 0.75),
         privacyMode = PrivacyMode.STRICT,
         enableRemoteReporting = false,
         debugLogging = false,
@@ -66,11 +66,11 @@ Full API, R8 notes and the "do not do this" list: [`docs/android.md`](docs/andro
 
 ## 2. iOS integration
 
-Xcode ▸ **File ▸ Add Package Dependencies…** → `https://github.com/touchguard/touchguard.git`,
+Xcode ▸ **File ▸ Add Package Dependencies…** → `https://github.com/erdncyz/touchguard-sdk-design.git`,
 add the `TouchGuard` product. Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
+.package(url: "https://github.com/erdncyz/touchguard-sdk-design.git", from: "1.0.0")
 ```
 
 ```swift

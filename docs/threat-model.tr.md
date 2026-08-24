@@ -16,7 +16,7 @@ Aşağıdaki her şeyi yöneten iki temel ilke vardır.
 
 Aşağıdaki ölçülen sayılar, referans motoru aracılığıyla `shared/test-vectors/` dizininden gelmektedir
 (`shared/tools/probe.py`); varsayılan eşikler `humanThreshold 0.30`,
-`automationThreshold 0.75`, `minimumConfidence 0.60`'dır.
+`automationThreshold 0.75`, `minimumConfidence 0.50`'dir.
 
 ## Algılama duruşu özeti
 
@@ -45,10 +45,11 @@ Sabit bir zamanlayıcıda sabit bir ekran konumuna dokunur.
 **Algılama.** Tüm boyutlar aynı anda çöker: dokunmalar arası aralık CV ≈ 0, basma süresi CV
 ≈ 0, aralıklar tam olarak bir kuantizasyon ızgarasına (grid) düşer, normalize edilmiş koordinatlar 0.0005 
 du içinde tekrarlanır, uzamsal entropi ≈ 0. Ölçülen: `bot-fixed-taps` → **AUTOMATION, skor 1.000, güvenilirlik
-0.831**.
+0.908**.
 
-**Sınırlamalar.** Oturum başına `minimumGestures` (10) hareketinden daha az tetikleyen bir otomatik tıklayıcı
-hiçbir zaman sınıflandırılmaz — `UNKNOWN`. Gerçek bir tıklama başına rastgelelik ekleyen bir tıklayıcı 
+**Sınırlamalar.** Oturum başına dörtten az hareket tetikleyen bir otomatik tıklayıcı hiçbir zaman
+sınıflandırılmaz — `UNKNOWN`. Dört, ilk davranışsal sinyalin yeterli girdiye kavuştuğu yerdir
+(spesifikasyon §5); `minimumGestures` (3) bunun altındadır ve kararı geciktiren şey o değildir. Gerçek bir tıklama başına rastgelelik ekleyen bir tıklayıcı 
 T1 olmaktan çıkar ve T11 olur.
 
 ## T2 — `adb shell input tap` / `input swipe`
@@ -120,9 +121,11 @@ TalkBack, Switch Access, Voice Access, VoiceOver, Switch Control, AssistiveTouch
 erişilebilirlik API'sini kullanan üçüncü taraf otomasyon uygulamaları.
 
 **Algılama: kasıtlı olarak bastırıldı.** Bir yardımcı hizmet aktif olduğunda, TouchGuard 
-`effectiveMinimumGestures` değerini 3 kat artırır ve güvenilirliği 0.6 ile çarpar. Ölçülen:
-`fp-accessibility-user` → **UNKNOWN, skor 0.305, güvenilirlik 0.451** — 
-`minimumConfidence`'ın altında olduğu için sınıflandırıcı karar vermeyi reddeder.
+`effectiveMinimumGestures` değerini 3 kat artırır ve güvenilirliği 0.5 ile çarpar. Ölçülen:
+`fp-accessibility-user` → **UNKNOWN, skor 0.305, güvenilirlik 0.376** —
+`minimumConfidence`'ın altında olduğu için sınıflandırıcı karar vermeyi reddeder. Çarpan bilinçli
+olarak `minimumConfidence` değerine eşit ya da onun altında tutulur; böylece girdi ne kadar temiz
+görünürse görünsün sönümlenmiş güven tabanı geçemez.
 
 **Sınırlamalar, açıkça ifade edildiğinde.** Bu gerçek ve bilerek kabul edilen bir boşluktur. `AccessibilityService` 
 üzerine inşa edilmiş bir Android otomasyon 
@@ -144,7 +147,7 @@ ortalama yapısı "bir boyut kesindir" ifadesini ifade edemez.
 
 Düzeltme, dar bir şekilde korunan kesin kanıt geçersiz kılmadır (belirtim §6.2): tekrarlama ≥ 0.95 **ve**
 hareketlerin ≥ %60'ının neredeyse kopya bir ortağı (partner) olduğunda **ve** ≥ 12 karşılaştırılabilir çift ve ≥ 8
-hareket olduğunda, skor tabanı 0.90'da kalır. Ölçülen sonuç: **AUTOMATION, skor 0.900, güvenilirlik 0.690**.
+hareket olduğunda, skor tabanı 0.90'da kalır. Ölçülen sonuç: **AUTOMATION, skor 0.900, güvenilirlik 0.811**.
 
 Kopya (duplicate) durumu, yalnızca dört bağımsız boyutun (şekil 
 0.40, konum 0.25, süre 0.20, hız 0.15) hepsinin kabul etmesi gereken *yol* hareketleri için talep edilir. İki kabul eden boyut — bir 
@@ -180,7 +183,7 @@ Programatik kaydırmalar ve sürüklemeler: düz çizgiler, sabit süreler, sabi
 
 **Algılama.** Yol verimliliği `straightDistance / pathLength` ≥ 0.97 ve neredeyse sıfır hız CV'si;
 kirişten ortalama dikey sapma, kirişin %2.5'inin altındadır. Ölçülen:
-`bot-linear-swipes` → **AUTOMATION, skor 0.956, güvenilirlik 0.637**.
+`bot-linear-swipes` → **AUTOMATION, skor 0.956, güvenilirlik 0.865**.
 
 Sapma özelliği (deviation feature), örnekleme hızından bağımsız (invariant) olması için özellikle 32 noktalı bir yay-uzunluğu 
 yeniden örneklemesi (resampling) üzerinden hesaplanır — daha önceki bir bölüm-başına kavisli (curvature) formülasyon, 
@@ -203,7 +206,7 @@ genellikle *tekdüzedir*; ve uykular genellikle kaba bir ızgaradan
 sıklıkla sabit bırakılır çünkü bu, betik yazarının asla üzerinde düşünmediği bir 
 uygulama detayıdır — bu nedenle `durationCv`, en büyük zamanlama alt ağırlığını (0.35) taşır.
 
-**Ölçülen: `bot-jittered-taps` → UNKNOWN, skor 0.730, güvenilirlik 0.758. Bu,
+**Ölçülen: `bot-jittered-taps` → UNKNOWN, skor 0.730, güvenilirlik 0.829. Bu,
 `automationThreshold` değerinin 0.020 altında olan bilinen bir kaçırmadır**.
 
 Ortadan kaldırılmak yerine kaydedilmiştir. Eşiği 0.72'ye düşürmek bunu yakalar, ancak aynı zamanda

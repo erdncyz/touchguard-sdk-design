@@ -40,7 +40,7 @@ subprojects {
                                     "Requires no permissions and collects no device identifiers."
                         },
                     )
-                    url.set("https://github.com/touchguard/touchguard")
+                    url.set("https://github.com/erdncyz/touchguard-sdk-design")
                     licenses {
                         license {
                             name.set("The Apache License, Version 2.0")
@@ -54,9 +54,9 @@ subprojects {
                         }
                     }
                     scm {
-                        url.set("https://github.com/touchguard/touchguard")
-                        connection.set("scm:git:https://github.com/touchguard/touchguard.git")
-                        developerConnection.set("scm:git:ssh://git@github.com/touchguard/touchguard.git")
+                        url.set("https://github.com/erdncyz/touchguard-sdk-design")
+                        connection.set("scm:git:https://github.com/erdncyz/touchguard-sdk-design.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/erdncyz/touchguard-sdk-design.git")
                     }
                 }
             }

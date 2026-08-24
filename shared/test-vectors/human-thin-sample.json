@@ -1,7 +1,7 @@
 {
   "name": "human-thin-sample",
   "specVersion": 1,
-  "description": "14 human taps: past minimumGestures (10) but well short of confidenceFullSampleCount (30). Exercises the confidence ramp.",
+  "description": "5 human taps: past minimumGestures (3) but short of confidenceFullSampleCount (8). Exercises the confidence ramp.",
   "category": "boundary",
   "screen": {
     "width": 1440,
@@ -152,361 +152,19 @@
       "y": 581.441458,
       "pressure": 0.373075,
       "major": 9.634227
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 6.519978,
-      "x": 939.323864,
-      "y": 2268.907653,
-      "pressure": 0.341166,
-      "major": 9.394286
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 6.581413,
-      "x": 941.113486,
-      "y": 2266.768654,
-      "pressure": 0.594112,
-      "major": 9.287527
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 6.642849,
-      "x": 938.636962,
-      "y": 2270.668475,
-      "pressure": 0.33077,
-      "major": 9.23832
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 7.820075,
-      "x": 125.159052,
-      "y": 1253.714432,
-      "pressure": 0.341655,
-      "major": 9.695625
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 7.84233,
-      "x": 124.460996,
-      "y": 1253.661856,
-      "pressure": 0.554832,
-      "major": 9.749907
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 7.864586,
-      "x": 122.968763,
-      "y": 1253.548191,
-      "pressure": 0.593478,
-      "major": 9.780876
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 7.886841,
-      "x": 127.285976,
-      "y": 1253.111961,
-      "pressure": 0.559088,
-      "major": 9.151474
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 7.909096,
-      "x": 125.44496,
-      "y": 1255.041466,
-      "pressure": 0.343954,
-      "major": 8.784718
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 8.993435,
-      "x": 444.990703,
-      "y": 790.608708,
-      "pressure": 0.339359,
-      "major": 11.737977
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 9.035592,
-      "x": 443.217432,
-      "y": 792.582049,
-      "pressure": 0.54963,
-      "major": 10.025119
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 9.077749,
-      "x": 444.785572,
-      "y": 790.104177,
-      "pressure": 0.580533,
-      "major": 10.974413
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 9.119907,
-      "x": 443.619542,
-      "y": 789.489751,
-      "pressure": 0.515968,
-      "major": 12.95461
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 9.162064,
-      "x": 445.804355,
-      "y": 790.894074,
-      "pressure": 0.310093,
-      "major": 11.681352
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 10.253597,
-      "x": 370.168089,
-      "y": 1396.096433,
-      "pressure": 0.357041,
-      "major": 12.871689
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 10.282683,
-      "x": 372.605786,
-      "y": 1394.859205,
-      "pressure": 0.553682,
-      "major": 9.174314
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 10.311769,
-      "x": 369.233564,
-      "y": 1396.145164,
-      "pressure": 0.587073,
-      "major": 9.183881
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 10.340855,
-      "x": 368.379422,
-      "y": 1393.461784,
-      "pressure": 0.302206,
-      "major": 11.612416
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 11.124564,
-      "x": 200.795837,
-      "y": 1505.466015,
-      "pressure": 0.313955,
-      "major": 12.570135
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 11.191842,
-      "x": 202.854001,
-      "y": 1507.150228,
-      "pressure": 0.628198,
-      "major": 11.488998
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 11.25912,
-      "x": 203.534095,
-      "y": 1504.953607,
-      "pressure": 0.300707,
-      "major": 9.682942
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 12.418923,
-      "x": 1134.198148,
-      "y": 2098.247652,
-      "pressure": 0.305359,
-      "major": 12.142306
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 12.440499,
-      "x": 1132.056802,
-      "y": 2100.004303,
-      "pressure": 0.538956,
-      "major": 10.365329
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 12.462074,
-      "x": 1136.443036,
-      "y": 2096.601705,
-      "pressure": 0.645279,
-      "major": 12.841506
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 12.483649,
-      "x": 1135.826612,
-      "y": 2096.916331,
-      "pressure": 0.495053,
-      "major": 9.974298
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 12.505224,
-      "x": 1131.384168,
-      "y": 2095.700517,
-      "pressure": 0.328569,
-      "major": 9.949597
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 13.358558,
-      "x": 840.370007,
-      "y": 1494.076804,
-      "pressure": 0.312478,
-      "major": 12.392628
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 13.395833,
-      "x": 841.67365,
-      "y": 1492.642664,
-      "pressure": 0.508781,
-      "major": 10.53011
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 13.433109,
-      "x": 840.530142,
-      "y": 1495.191543,
-      "pressure": 0.659357,
-      "major": 12.130366
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 13.470385,
-      "x": 841.382981,
-      "y": 1495.883284,
-      "pressure": 0.555388,
-      "major": 11.29046
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 13.507661,
-      "x": 841.968069,
-      "y": 1493.892965,
-      "pressure": 0.305287,
-      "major": 11.801046
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 13.91774,
-      "x": 1288.35694,
-      "y": 338.776703,
-      "pressure": 0.369986,
-      "major": 9.048105
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 13.948518,
-      "x": 1286.836741,
-      "y": 336.336036,
-      "pressure": 0.580905,
-      "major": 12.675759
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 13.979296,
-      "x": 1289.911555,
-      "y": 341.159271,
-      "pressure": 0.574265,
-      "major": 10.85191
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 14.010074,
-      "x": 1287.583164,
-      "y": 337.454155,
-      "pressure": 0.31838,
-      "major": 8.141381
-    },
-    {
-      "pointerId": 0,
-      "phase": "DOWN",
-      "t": 14.392279,
-      "x": 189.370758,
-      "y": 2071.842063,
-      "pressure": 0.357314,
-      "major": 11.681101
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 14.436718,
-      "x": 186.995039,
-      "y": 2070.355552,
-      "pressure": 0.587609,
-      "major": 12.402489
-    },
-    {
-      "pointerId": 0,
-      "phase": "MOVE",
-      "t": 14.481156,
-      "x": 191.449126,
-      "y": 2074.248506,
-      "pressure": 0.591997,
-      "major": 11.873646
-    },
-    {
-      "pointerId": 0,
-      "phase": "UP",
-      "t": 14.525595,
-      "x": 188.902817,
-      "y": 2070.217122,
-      "pressure": 0.307259,
-      "major": 9.985468
     }
   ],
   "expected": {
     "classification": "HUMAN",
     "classificationReason": "SCORE_HUMAN",
-    "gestureCount": 14,
+    "gestureCount": 5,
     "gestureTypes": {
-      "TAP": 14
+      "TAP": 5
     },
     "signals": {
       "timing": {
         "availability": "AVAILABLE",
-        "value": 0.065
+        "value": 0.072
       },
       "repetition": {
         "availability": "AVAILABLE",
@@ -516,15 +174,14 @@
         "availability": "UNKNOWN"
       },
       "coordinate": {
-        "availability": "AVAILABLE",
-        "value": 0.0
+        "availability": "UNKNOWN"
       },
       "environment": {
         "availability": "AVAILABLE",
         "value": 0.0
       }
     },
-    "automationScore": 0.023,
-    "confidence": 0.62
+    "automationScore": 0.031,
+    "confidence": 0.667
   }
 }

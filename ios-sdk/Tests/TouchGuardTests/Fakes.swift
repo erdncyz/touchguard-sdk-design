@@ -156,13 +156,16 @@ enum Streams {
 /// An actor rather than a lock because `send` is `async` and the SDK reports from a detached task:
 /// `next()` lets a test await the report instead of sleeping and hoping.
 actor CollectingTransport: TelemetryTransport {
+
+    private typealias Predicate = @Sendable (TelemetryPayload) -> Bool
+
     private var sent: [TelemetryPayload] = []
-    private var waiting: CheckedContinuation<TelemetryPayload, Never>?
+    private var waiting: (matches: Predicate, continuation: CheckedContinuation<TelemetryPayload, Never>)?
 
     func send(_ payload: TelemetryPayload) async -> Bool {
-        if let waiter = waiting {
+        if let waiter = waiting, waiter.matches(payload) {
             waiting = nil
-            waiter.resume(returning: payload)
+            waiter.continuation.resume(returning: payload)
         } else {
             sent.append(payload)
         }
@@ -171,7 +174,18 @@ actor CollectingTransport: TelemetryTransport {
 
     /// The next report, awaiting one if none has arrived yet.
     func next() async -> TelemetryPayload {
-        if !sent.isEmpty { return sent.removeFirst() }
-        return await withCheckedContinuation { waiting = $0 }
+        await next { _ in true }
     }
+
+    /// The next report satisfying `matches`, skipping the ones that do not.
+    ///
+    /// The SDK reports on its own schedule — an identity change, an analysis, a decision point — so a
+    /// test that means one of those has to say which, or it asserts against whichever arrived first.
+    func next(where matches: @escaping @Sendable (TelemetryPayload) -> Bool) async -> TelemetryPayload {
+        if let index = sent.firstIndex(where: matches) { return sent.remove(at: index) }
+        return await withCheckedContinuation { waiting = (matches, $0) }
+    }
+
+    /// Everything delivered so far, in arrival order, without consuming it.
+    func all() -> [TelemetryPayload] { sent }
 }

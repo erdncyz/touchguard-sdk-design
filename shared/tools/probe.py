@@ -15,7 +15,7 @@ CASES = [
     ("human-mixed",            sc.human_mixed(),                        1440, 3120, False),
     ("human-taps-34",          sc.human_taps_only(11, 34),              1440, 3120, False),
     ("human-swipes-20",        sc.human_swipes_only(12, 20),            1440, 3120, False),
-    ("human-taps-14 (thin)",   sc.human_taps_only(13, 14),              1440, 3120, False),
+    ("human-taps-5 (thin)",    sc.human_taps_only(13, 5),               1440, 3120, False),
     ("bot-fixed-taps",         sc.bot_fixed_taps(),                     1440, 3120, False),
     ("bot-jittered-taps",      sc.bot_jittered_taps(),                  1440, 3120, False),
     ("bot-linear-swipes",      sc.bot_linear_swipes(),                  1440, 3120, False),
@@ -29,7 +29,9 @@ CASES = [
     ("fp-no-pressure-device",  sc.human_mixed(seed=777),                1440, 3120, False),
     ("fp-sparse-sampling",     sc.human_swipes_only(15, 20, n_samples=3),1440, 3120, False),
     ("availability-no-screen", sc.human_mixed(seed=99),                    0,    0, False),
-    ("boundary-5-taps",        sc.human_taps_only(16, 5),               1440, 3120, False),
+    ("boundary-2-taps",        sc.human_taps_only(16, 2),               1440, 3120, False),
+    ("boundary-3-taps",        sc.human_taps_only(17, 3),               1440, 3120, False),
+    ("boundary-4-taps",        sc.human_taps_only(18, 4),               1440, 3120, False),
     ("cancelled-gestures",     sc.cancelled_gestures(),                 1440, 3120, False),
 ]
 

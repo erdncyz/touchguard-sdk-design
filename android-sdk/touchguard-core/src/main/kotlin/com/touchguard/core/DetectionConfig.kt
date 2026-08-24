@@ -29,10 +29,10 @@ public data class SignalWeights(
  * it ships.
  */
 public data class DetectionConfig(
-    val minimumGestures: Int = 10,
+    val minimumGestures: Int = 3,
     val humanThreshold: Double = 0.30,
     val automationThreshold: Double = 0.75,
-    val minimumConfidence: Double = 0.60,
+    val minimumConfidence: Double = 0.50,
     val maxGestureHistory: Int = 100,
     val corroborationSignalMin: Double = 0.70,
     val corroborationRequiredSignals: Int = 2,
@@ -41,9 +41,9 @@ public data class DetectionConfig(
     val decisiveMinPairs: Int = 12,
     val decisiveMinGestures: Int = 8,
     val decisiveScoreFloor: Double = 0.90,
-    val confidenceFullSampleCount: Int = 30,
+    val confidenceFullSampleCount: Int = 8,
     val accessibilitySampleMultiplier: Int = 3,
-    val accessibilityConfidenceFactor: Double = 0.60,
+    val accessibilityConfidenceFactor: Double = 0.50,
     val signalWeights: SignalWeights = SignalWeights(),
 ) {
 
@@ -123,6 +123,6 @@ public data class DetectionConfig(
 
     public companion object {
         public const val SPEC_VERSION: Int = 1
-        public const val MODEL_VERSION: String = "1.0.0"
+        public const val MODEL_VERSION: String = "1.1.0"
     }
 }

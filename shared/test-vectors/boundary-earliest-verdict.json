@@ -1,0 +1,187 @@
+{
+  "name": "boundary-earliest-verdict",
+  "specVersion": 1,
+  "description": "4 human taps: the earliest gestureCount at which timing and repetition can be AVAILABLE, and therefore the first report the engine is allowed to classify. Must be HUMAN.",
+  "category": "boundary",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 411.6527,
+      "y": 2596.311397,
+      "pressure": 0.323625,
+      "major": 9.322412
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.026957,
+      "x": 409.664662,
+      "y": 2594.465342,
+      "pressure": 0.587621,
+      "major": 12.079352
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.053914,
+      "x": 413.971636,
+      "y": 2594.132321,
+      "pressure": 0.550235,
+      "major": 9.089166
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.080871,
+      "x": 409.352477,
+      "y": 2598.738186,
+      "pressure": 0.330348,
+      "major": 10.341123
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 2.039405,
+      "x": 848.077784,
+      "y": 2730.340271,
+      "pressure": 0.336223,
+      "major": 9.502305
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.085735,
+      "x": 846.667959,
+      "y": 2731.697501,
+      "pressure": 0.568016,
+      "major": 9.152248
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.132065,
+      "x": 846.803845,
+      "y": 2732.440096,
+      "pressure": 0.599597,
+      "major": 12.552311
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 2.178394,
+      "x": 846.829264,
+      "y": 2728.203927,
+      "pressure": 0.31197,
+      "major": 8.111524
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.346757,
+      "x": 298.370862,
+      "y": 809.550388,
+      "pressure": 0.346619,
+      "major": 12.335776
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.401821,
+      "x": 300.635909,
+      "y": 807.79235,
+      "pressure": 0.599282,
+      "major": 12.934965
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.456885,
+      "x": 299.30594,
+      "y": 811.898282,
+      "pressure": 0.341194,
+      "major": 10.544932
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 4.465422,
+      "x": 742.412572,
+      "y": 1076.544662,
+      "pressure": 0.344696,
+      "major": 11.156555
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.482095,
+      "x": 740.40609,
+      "y": 1078.087932,
+      "pressure": 0.55287,
+      "major": 9.699341
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.498768,
+      "x": 741.171478,
+      "y": 1075.607249,
+      "pressure": 0.589884,
+      "major": 10.825042
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 4.515441,
+      "x": 744.5586,
+      "y": 1074.777733,
+      "pressure": 0.497011,
+      "major": 13.627344
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 4.532114,
+      "x": 740.298026,
+      "y": 1077.512908,
+      "pressure": 0.315248,
+      "major": 8.963609
+    }
+  ],
+  "expected": {
+    "classification": "HUMAN",
+    "classificationReason": "SCORE_HUMAN",
+    "gestureCount": 4,
+    "gestureTypes": {
+      "TAP": 4
+    },
+    "signals": {
+      "timing": {
+        "availability": "AVAILABLE",
+        "value": 0.395
+      },
+      "repetition": {
+        "availability": "AVAILABLE",
+        "value": 0.0
+      },
+      "trajectory": {
+        "availability": "UNKNOWN"
+      },
+      "coordinate": {
+        "availability": "UNKNOWN"
+      },
+      "environment": {
+        "availability": "AVAILABLE",
+        "value": 0.0
+      }
+    },
+    "automationScore": 0.168,
+    "confidence": 0.585
+  }
+}

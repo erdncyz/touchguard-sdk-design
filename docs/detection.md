@@ -16,7 +16,9 @@ It is: *across a window of gestures, is the variability structure consistent wit
 
 Two rules follow, and they are enforced structurally rather than left to good intentions:
 
-- **Never decide on one touch.** Below `minimumGestures` (default 10), the answer is `UNKNOWN`.
+- **Never decide on one touch.** Below `minimumGestures` (default 3), the answer is `UNKNOWN` —
+  and in practice nothing is classified before the 4th gesture, because that is the first count at
+  which any behavioral signal has enough input for the confidence floor to be cleared.
 - **Never decide on one signal.** At least two independent signals must independently exceed 0.70
   before `AUTOMATION` is reachable at all.
 
@@ -156,7 +158,7 @@ a human repeatedly scrolling a feed, which measures 0.10. A ~6× margin is the s
 Confidence is computed **independently of the score** — it answers "how much do we know?", not
 "how guilty is this?". It is the weighted geometric mean of:
 
-- `sampleSufficiency` 0.40 — `gestureCount / 30`
+- `sampleSufficiency` 0.40 — `gestureCount / 8`
 - `signalCoverage` 0.25 — available weight over total weight
 - `signalAgreement` 0.20 — `1 − 0.5·clamp01(sd / 0.50)`, bounded to `[0.5, 1.0]`
 - `gestureDiversity` 0.15
@@ -170,7 +172,7 @@ not an accusation; it is ignorance.
 
 ## Accessibility damping
 
-With an assistive service active: `effectiveMinimumGestures` × 3, `confidence` × 0.6.
+With an assistive service active: `effectiveMinimumGestures` × 3, `confidence` × 0.5.
 
 The damping lands on confidence, **not** on the score. Suppressing the score would relabel these
 sessions `HUMAN` — a claim the engine has not earned, since assistive events genuinely are
@@ -198,14 +200,16 @@ Measured by `shared/tools/probe.py` at default thresholds. Reproduce with
 |---|---|---|---|
 | human-mixed | HUMAN | 0.019 | 0.995 |
 | fp-same-button-32x | HUMAN | 0.137 | 0.909 |
-| fp-repeated-scrolling | HUMAN | 0.177 | 0.774 |
-| fp-fast-human-tapper | HUMAN | 0.189 | — |
+| fp-repeated-scrolling | HUMAN | 0.177 | 0.877 |
+| fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
-| fp-accessibility-user | UNKNOWN | 0.305 | 0.451 |
-| bot-jittered-taps | **UNKNOWN (known miss)** | 0.730 | 0.758 |
-| bot-record-replay | AUTOMATION | 0.900 | 0.690 |
-| bot-linear-swipes | AUTOMATION | 0.956 | 0.637 |
-| bot-fixed-taps | AUTOMATION | 1.000 | 0.831 |
+| fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
+| bot-jittered-taps | **UNKNOWN (known miss)** | 0.730 | 0.829 |
+| bot-record-replay | AUTOMATION | 0.900 | 0.811 |
+| bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
+| bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
+| boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
+| boundary-4-taps | HUMAN | 0.168 | 0.585 |
 
 Worst human score is 0.207 against a `humanThreshold` of 0.30 — a 0.09 margin. **Zero false
 positives across the guard suite.**

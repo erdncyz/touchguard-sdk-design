@@ -125,7 +125,8 @@ enum Payloads {
     static func balanced(
         classification: TouchClassification = .human,
         userId: String? = "uid_42",
-        action: String? = "checkout"
+        action: String? = "checkout",
+        identityChange: Bool = false
     ) -> TelemetryPayload {
         TelemetryPayload(
             userId: userId,
@@ -164,7 +165,8 @@ enum Payloads {
                 "environment": SignalReading(value: nil, availability: .unavailable, weight: 0.1),
             ],
             gestureTypeCounts: ["TAP": 9, "SWIPE": 5],
-            contextFlags: ["isEmulator": false, "accessibilityActive": false]
+            contextFlags: ["isEmulator": false, "accessibilityActive": false],
+            isIdentityChange: identityChange
         )
     }
 

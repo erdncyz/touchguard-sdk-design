@@ -363,6 +363,17 @@ That is a policy decision, exposed as configuration (`RETROACTIVE_USER_LINKING`,
 rather than done silently — retroactively attributing pre-login behavior to a named user is a
 privacy judgement the integrator must make deliberately, not a database convenience.
 
+**Who is signed in is decided by the newest report, not the last one to arrive.** A login or a logout
+overlaps in flight with the gesture report that the tap itself produced, and those are two separate
+requests written by two separate threads — nothing orders them. Whichever landed second used to win,
+so half the time a device that had just logged out went back to being listed under the person who left
+it, and stayed there until some later report happened to correct it. So a report older than the newest
+one already recorded for that installation (by `clientTimestamp`, the only clock that saw both being
+made) is still stored, and still attributed to the user it named, but does not move
+`installations.user_id`. The client clock is believed for nothing else and cannot pin attribution
+indefinitely: once the device has been quiet for longer than five minutes, the next report wins
+regardless of what its clock claims.
+
 ## API
 
 Base path `/v1`. HTTPS only; the app rejects `http` when `REQUIRE_HTTPS=true` (default).

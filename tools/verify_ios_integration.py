@@ -145,7 +145,7 @@ def envelope(installation: str, *, user_id: str = PROBE_USER, session: str = Non
         "schemaVersion": 1,
         "specVersion": 1,
         "sdkVersion": "1.0.0",
-        "modelVersion": "1.0.0",
+        "modelVersion": "1.1.0",
         "installationId": installation,
         "sessionId": session or str(uuid.uuid4()),
         "device": {

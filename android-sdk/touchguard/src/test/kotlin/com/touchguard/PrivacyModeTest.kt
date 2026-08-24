@@ -100,8 +100,31 @@ class PrivacyModeTest {
         val p = payload(PrivacyMode.STRICT)
         assertEquals(1, p.schemaVersion)
         assertEquals(1, p.specVersion)
-        assertEquals("1.0.0", p.modelVersion)
+        assertEquals("1.1.0", p.modelVersion)
         assertEquals(TouchGuardConfig.SDK_VERSION, p.sdkVersion)
+    }
+
+    /**
+     * The flag exists so the transport can refuse to throttle a login or a logout. Defaulting it to
+     * false matters: every ambient report goes through the same builder, and one that claimed to be an
+     * identity change would bypass the rate gate several times a second.
+     */
+    @Test
+    fun `a report is not an identity change unless it says so`() {
+        assertEquals(false, payload(PrivacyMode.STRICT).isIdentityChange)
+        assertEquals(
+            true,
+            buildPayload(
+                result = result(),
+                reason = ClassificationReason.SCORE_AUTOMATION,
+                mode = PrivacyMode.STRICT,
+                signals = signals,
+                gestureTypeCounts = emptyMap(),
+                contextFlags = emptyMap(),
+                sessionStartedAt = null,
+                isIdentityChange = true,
+            ).isIdentityChange,
+        )
     }
 
     @Test

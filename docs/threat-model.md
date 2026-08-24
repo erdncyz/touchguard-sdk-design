@@ -14,7 +14,7 @@ Two premises govern everything below.
 
 Measured numbers below come from `shared/test-vectors/` via the reference engine
 (`shared/tools/probe.py`); default thresholds are `humanThreshold 0.30`,
-`automationThreshold 0.75`, `minimumConfidence 0.60`.
+`automationThreshold 0.75`, `minimumConfidence 0.50`.
 
 ## Detection posture summary
 
@@ -43,10 +43,11 @@ Taps a fixed screen position on a fixed timer.
 **Detection.** Every dimension collapses at once: inter-touch interval CV ≈ 0, press-duration CV
 ≈ 0, intervals land exactly on a quantization grid, normalized coordinates repeat within 0.0005
 du, spatial entropy ≈ 0. Measured: `bot-fixed-taps` → **AUTOMATION, score 1.000, confidence
-0.831**.
+0.908**.
 
-**Limitations.** An auto clicker that fires fewer than `minimumGestures` (10) gestures per
-session is never classified — `UNKNOWN`. A clicker that adds real per-tap randomization stops
+**Limitations.** An auto clicker that fires fewer than four gestures per session is never
+classified — `UNKNOWN`. Four is where the first behavioral signal has enough input (spec §5);
+`minimumGestures` (3) is below that and is not what holds the verdict back. A clicker that adds real per-tap randomization stops
 being T1 and becomes T11.
 
 ## T2 — `adb shell input tap` / `input swipe`
@@ -120,9 +121,11 @@ TalkBack, Switch Access, Voice Access, VoiceOver, Switch Control, AssistiveTouch
 Android, third-party automation apps that use the accessibility API.
 
 **Detection: intentionally suppressed.** When an assistive service is active, TouchGuard raises
-`effectiveMinimumGestures` 3× and multiplies confidence by 0.6. Measured:
-`fp-accessibility-user` → **UNKNOWN, score 0.305, confidence 0.451** — below
-`minimumConfidence`, so the classifier declines to decide.
+`effectiveMinimumGestures` 3× and multiplies confidence by 0.5. Measured:
+`fp-accessibility-user` → **UNKNOWN, score 0.305, confidence 0.376** — below
+`minimumConfidence`, so the classifier declines to decide. The factor is pinned at or below
+`minimumConfidence` on purpose, so that damped confidence can never clear the floor however
+clean the input looks.
 
 **Limitations, stated plainly.** This is a real and knowingly accepted gap. An Android automation
 app built on `AccessibilityService` produces events that are, at the event level, identical to
@@ -143,7 +146,7 @@ weighted-mean structure cannot express "one dimension is conclusive."
 
 The fix is a narrowly guarded decisive-evidence override (spec §6.2): when repetition ≥ 0.95 **and**
 ≥ 60 % of gestures have a near-duplicate partner **and** there are ≥ 12 comparable pairs and ≥ 8
-gestures, the score floors at 0.90. Measured result: **AUTOMATION, score 0.900, confidence 0.690**.
+gestures, the score floors at 0.90. Measured result: **AUTOMATION, score 0.900, confidence 0.811**.
 
 Duplicate status is only claimed for *path* gestures, where four independent dimensions (shape
 0.40, position 0.25, duration 0.20, velocity 0.15) all had to agree. Two agreeing dimensions — all
@@ -179,7 +182,7 @@ Programmatic swipes and drags: straight lines, fixed durations, constant velocit
 
 **Detection.** Path efficiency `straightDistance / pathLength` ≥ 0.97 and near-zero velocity CV;
 mean perpendicular deviation from the chord below 2.5 % of the chord. Measured:
-`bot-linear-swipes` → **AUTOMATION, score 0.956, confidence 0.637**.
+`bot-linear-swipes` → **AUTOMATION, score 0.956, confidence 0.865**.
 
 The deviation feature is computed over a 32-point arc-length resampling specifically so it is
 invariant to sampling rate — an earlier per-segment curvature formulation was sampling-rate
@@ -202,7 +205,7 @@ heavy-tailed and autocorrelated; and sleeps are typically drawn from a coarse gr
 frequently left constant because it is an implementation detail the script author never thinks
 about — hence `durationCv` carries the largest timing sub-weight (0.35).
 
-**Measured: `bot-jittered-taps` → UNKNOWN, score 0.730, confidence 0.758. This is a known
+**Measured: `bot-jittered-taps` → UNKNOWN, score 0.730, confidence 0.829. This is a known
 miss**, 0.020 below `automationThreshold`.
 
 It is recorded rather than tuned away. Lowering the threshold to 0.72 would catch it, but it would

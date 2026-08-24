@@ -257,6 +257,8 @@ Bir kurulum anonim olarak rapor edebilir, ardından giriş yaptıktan sonra bir 
 
 Bu, sessizce yapılmak yerine yapılandırma olarak (varsayılan kapalı olan `RETROACTIVE_USER_LINKING`) sunulan bir ilke kararıdır — giriş öncesi (pre-login) davranışı geriye dönük olarak adlandırılmış bir kullanıcıya atfetmek, bir veritabanı kolaylığı değil, entegratörün bilinçli olarak yapması gereken bir gizlilik yargısıdır.
 
+**Kimin oturum açtığına en yeni rapor karar verir, en son ulaşan rapor değil.** Bir giriş veya çıkış, o dokunuşun kendisinin ürettiği jest raporuyla aynı anda yolda olur; bunlar iki ayrı istektir ve iki ayrı thread tarafından yazılır — hiçbir şey sıralarını garanti etmez. Eskiden ikinci ulaşan kazanıyordu, dolayısıyla çıkış yapmış bir cihaz zamanın yarısında onu bırakan kişinin altında listelenmeye geri dönüyor ve daha sonraki bir rapor durumu düzeltene kadar öyle kalıyordu. Bu nedenle, o kurulum için kayıtlı en yeni rapordan daha eski olan bir rapor (ikisinin de oluşturulduğunu gören tek saat olan `clientTimestamp`'a göre) yine saklanır ve yine adını verdiği kullanıcıya atfedilir, ancak `installations.user_id` alanını değiştirmez. İstemci saatine başka hiçbir şey için güvenilmez ve atfı süresiz olarak kilitleyemez: cihaz beş dakikadan uzun süre sessiz kaldığında, saatinin ne iddia ettiğine bakılmaksızın bir sonraki rapor kazanır.
+
 ## API
 
 Temel yol (Base path) `/v1`. Sadece HTTPS; uygulama, `REQUIRE_HTTPS=true` (varsayılan) olduğunda `http`'yi reddeder.

@@ -6,11 +6,11 @@ API** — the touch observer is a documented `UIGestureRecognizer`, not a `sendE
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
+    .package(url: "https://github.com/erdncyz/touchguard-sdk-design.git", from: "1.0.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
-        .product(name: "TouchGuard", package: "touchguard")
+        .product(name: "TouchGuard", package: "touchguard-sdk-design")
     ])
 ]
 ```
@@ -82,7 +82,7 @@ a dismissed window still deallocates.
 |---|---|
 | `initialize(_ config: TouchGuardConfig = .init())` | idempotent; one keychain read. Main thread, at launch |
 | `start()` / `stop()` | begin/end observation. `stop()` clears the in-memory history |
-| `setUserId("usr_f298ab029")` | attaches your opaque id; rotates the session if the user changed |
+| `setUserId("usr_f298ab029")` | attaches your opaque id; rotates the session if the user changed, and reports the change at once |
 | `clearUser()` | logout: `userId = nil`, new session, history dropped — reporting continues anonymously |
 | `resetSession()` | new `sessionId`, history cleared, `installationId` preserved |
 | `setContext(.payment)` | labels what the user is doing. Reported; never changes the verdict |
@@ -134,6 +134,14 @@ backend creates no user row for that traffic, which is why it appears under Inst
 console (`GET /v1/installations?identity=anonymous`) and never under a user — an empty user list after
 logout means "nobody is signed in", not "reporting stopped".
 
+A change of identity is reported the moment you make it, and is the one report the transport's rate
+limiter is not allowed to drop. The backend attributes an installation to whoever the newest report
+named, and nothing else the SDK sends carries that fact: a person who signs in and then reads a screen
+without touching it produces no further analysis, so a login left waiting for the next gesture would
+leave the device sitting in the console as logged out. For the same reason a report is discarded
+rather than sent if the user changed while it was in flight — it describes a state that is no longer
+true.
+
 ### What is persisted
 
 One random UUID, the `installationId`, in the keychain under service `com.touchguard.identity`:
@@ -156,9 +164,9 @@ suite in front of you.
 
 ```swift
 var config = TouchGuardConfig()
-config.detection.minimumGestures = 10        // never decide on one touch
+config.detection.minimumGestures = 3         // never decide on one touch
 config.detection.automationThreshold = 0.75
-config.detection.minimumConfidence = 0.60
+config.detection.minimumConfidence = 0.50
 config.detection.maxGestureHistory = 100     // the RAM bound and the privacy bound
 config.privacyMode = .strict                 // production default
 config.sessionTimeoutMinutes = 30
@@ -270,7 +278,7 @@ What the module handles so an integration does not have to:
 | Concern | Behaviour |
 |---|---|
 | Signing | `HMAC-SHA256(key, "ts.nonce.sha256(body))")`, signed over the exact bytes POSTed |
-| Throttling | one report per `minimumReportInterval`, spent on the *attempt* so an outage cannot be retried at 4 Hz |
+| Throttling | one report per `minimumReportInterval`, spent on the *attempt* so an outage cannot be retried at 4 Hz. A login or logout is exempt: it still spends the slot, but it is never dropped |
 | Key storage | keychain, `AfterFirstUnlockThisDeviceOnly`, non-synchronizable, per installation |
 | Key refresh | a `401` discards the cached key, re-fetches, and retries **once** with a fresh nonce |
 | Cold-start races | single-flight, so two concurrent reports cause one provisioning call |
@@ -385,7 +393,8 @@ Three things bite here:
 appears as a device row with its gesture count, human/automation/undecided tallies, and one row per
 session — one per visit to the app, because the integration rotates the session when the app returns
 to the foreground. Expect `UNKNOWN` for the
-first ten gestures — that is `minimumGestures`, not a failure (§27).
+first three gestures and a verdict from about the fourth — that is the confidence floor doing its
+job, not a failure (§27).
 
 **Or check the whole rig in one command.** `tools/verify_ios_integration.py` runs on the Mac and tests
 the parts that break outside the backend — the API bound to loopback so no device can reach it, a base

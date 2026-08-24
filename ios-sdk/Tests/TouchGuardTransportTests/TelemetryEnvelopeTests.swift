@@ -182,6 +182,18 @@ final class TelemetryEnvelopeTests: XCTestCase {
         }
     }
 
+    func testTheIdentityChangeFlagStaysOnTheClientSide() throws {
+        // It tells the transport not to throttle this one. The schema forbids unknown properties, so
+        // putting it on the wire would turn every login into a 400.
+        let ordinary = try TelemetryEnvelope.encode(Payloads.balanced())
+        let login = try TelemetryEnvelope.encode(Payloads.balanced(identityChange: true))
+
+        XCTAssertEqual(ordinary, login)
+        XCTAssertFalse(
+            try XCTUnwrap(String(data: login, encoding: .utf8)).lowercased().contains("identity")
+        )
+    }
+
     func testEncodingIsByteStable() throws {
 
         let payload = Payloads.balanced()

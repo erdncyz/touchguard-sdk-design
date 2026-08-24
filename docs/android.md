@@ -51,7 +51,7 @@ design is arranged to avoid.
 |---|---|
 | `initialize(context, config = TouchGuardConfig())` | idempotent; reads or creates the installation id, installs the collector |
 | `start()` / `stop()` | begin/end observation. `stop()` clears the in-memory history |
-| `setUserId("usr_f298ab029")` | attaches your opaque id. Starts a new session if the user changed |
+| `setUserId("usr_f298ab029")` | attaches your opaque id. Starts a new session if the user changed, and reports the change at once |
 | `clearUser()` | logout: `userId = null`, new session, history dropped — reporting continues anonymously |
 | `resetSession()` | new `sessionId`, history cleared, `installationId` preserved |
 | `setContext(TouchContext.PAYMENT)` | labels what the user is doing. Reported; never changes the verdict |
@@ -76,6 +76,14 @@ traffic has no user row on the backend, so it shows under Installations in the c
 (`GET /v1/installations?identity=anonymous`) and never under a user — an empty user list after logout
 means "nobody is signed in", not "reporting stopped".
 
+A change of identity is reported the moment you make it, and is the one report the transport's rate
+limiter is not allowed to drop. The backend attributes an installation to whoever the newest report
+named, and nothing else the SDK sends carries that fact: a person who signs in and then reads a screen
+without touching it produces no further analysis, so a login left waiting for the next gesture would
+leave the device sitting in the console as logged out. For the same reason a report is discarded
+rather than sent if the user changed while it was in flight — it describes a state that is no longer
+true.
+
 ### What is persisted
 
 One random UUID, the `installationId`, in app-scoped `EncryptedSharedPreferences`. Nothing else —
@@ -95,10 +103,10 @@ TouchGuard.initialize(
     this,
     TouchGuardConfig(
         detection = DetectionConfig(
-            minimumGestures = 10,        // never decide on one touch
+            minimumGestures = 3,         // never decide on one touch
             humanThreshold = 0.30,
             automationThreshold = 0.75,
-            minimumConfidence = 0.60,
+            minimumConfidence = 0.50,
             maxGestureHistory = 100,     // the RAM bound and the privacy bound
         ),
         privacyMode = PrivacyMode.STRICT,        // production default
@@ -225,7 +233,7 @@ What the module handles so an integration does not have to:
 |---|---|
 | Signing | `HMAC-SHA256(key, "ts.nonce.sha256(body)")`, signed over the exact bytes POSTed |
 | Body stability | keys written in sorted order by a 150-line JSON writer, so the signed bytes are the sent bytes on every device |
-| Throttling | one report per `minimumReportIntervalMillis`, spent on the *attempt* so an outage cannot be retried at 4 Hz |
+| Throttling | one report per `minimumReportIntervalMillis`, spent on the *attempt* so an outage cannot be retried at 4 Hz. A login or logout is exempt: it still spends the slot, but it is never dropped |
 | Key storage | `EncryptedSharedPreferences` in its own file, per installation — and memory-only, never plaintext, if the keystore is unavailable |
 | Key refresh | a `401` discards the cached key, re-fetches, and retries **once** with a fresh nonce |
 | Cold-start races | single-flight, so two concurrent reports cause one provisioning call |

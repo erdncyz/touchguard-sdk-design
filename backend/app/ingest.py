@@ -9,19 +9,28 @@ insert-only.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from .config import Settings
 from .models import AnalysisResult, Classification, Installation, PrivacyMode, Session, User
 from .schemas import TelemetryIn
 
+# How far back the client clock is believed when it says a report is out of order. Long enough to
+# cover any plausible overlap between two reports in flight, short enough that a device whose clock
+# is simply wrong cannot pin its attribution for more than one quiet interval.
+IDENTITY_REORDER_WINDOW = timedelta(minutes=5)
+
 def _epoch_millis_to_dt(millis: int) -> datetime:
     return datetime.fromtimestamp(millis / 1000.0, tz=UTC)
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite hands back what it was given, so a stored timestamp may come out naive."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 def _score(value: float) -> Decimal:
 
@@ -120,6 +129,9 @@ def _upsert_installation(
     if installation is None:
         installation = Installation(id=payload.installationId, first_seen_at=now)
         db.add(installation)
+    # Read before the write below overwrites it: how recently this device was heard from decides
+    # whether an out-of-order report is worth suspecting. See `_identity_is_out_of_order`.
+    last_heard_from = installation.last_seen_at
 
     for column, value in (
         ("platform", device.platform),
@@ -142,7 +154,14 @@ def _upsert_installation(
     installation.last_seen_at = now
 
     previously_anonymous = installation.user_id is None
-    if user is None:
+    out_of_order = _identity_is_out_of_order(
+        db, installation, payload, last_heard_from=last_heard_from, now=now
+    )
+    if out_of_order:
+        # Keep the attribution the newer report established. The row itself is still stored with the
+        # user it was reported with; only "who is on this device *now*" is left alone.
+        pass
+    elif user is None:
         # A report with no userId is a logged-out one: `clearUser()` keeps the installation
         # reporting, so the row survives, but nobody is signed in on it any more. Leaving the old
         # pointer here would keep the device listed under a person who has left it, and would hide
@@ -158,6 +177,44 @@ def _upsert_installation(
 
     db.flush()
     return installation
+
+def _identity_is_out_of_order(
+    db: DbSession,
+    installation: Installation,
+    payload: TelemetryIn,
+    *,
+    last_heard_from: datetime | None,
+    now: datetime,
+) -> bool:
+    """True when this report describes an identity the installation has already moved past.
+
+    Attribution is last-write-wins, and "last" has meant last to *arrive*. Two reports can be in
+    flight at the same time — the gesture that tapped "log out", and the logout itself — and nothing
+    orders them: they are separate requests, authenticated and written by separate threads. Losing
+    that race leaves the console showing a device as signed in by someone who has just signed out,
+    and it stays wrong until some later report happens to correct it, which for a person who has
+    stopped touching the screen is never.
+
+    So the order is taken from the client clock, which is the only clock that observed both reports
+    being made. It is not trusted for anything else — every row still carries the server's
+    `received_at` — and it cannot deadlock attribution: a device whose clock has jumped backwards
+    takes over again as soon as the newest report on record is older than
+    [IDENTITY_REORDER_WINDOW]. Equal timestamps fall through to last-write-wins, which is all that
+    can be said about two reports made in the same millisecond.
+    """
+    if last_heard_from is None:
+        return False
+    if now - _as_utc(last_heard_from) > IDENTITY_REORDER_WINDOW:
+        return False
+
+    newest = db.scalar(
+        select(func.max(AnalysisResult.client_timestamp)).where(
+            AnalysisResult.installation_id == installation.id
+        )
+    )
+    if newest is None:
+        return False
+    return _epoch_millis_to_dt(payload.clientTimestamp) < _as_utc(newest)
 
 def _relabel_anonymous_history(db: DbSession, installation_id: uuid.UUID, user_id: int) -> None:
     """Attribute an installation's pre-login rows to the user who just logged in.

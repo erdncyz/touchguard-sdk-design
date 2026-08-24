@@ -7,11 +7,11 @@ iOS 14+, Swift 6 dil modu, Swift Package Manager. Üçüncü taraf bağımlılı
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/touchguard/touchguard.git", from: "1.0.0")
+    .package(url: "https://github.com/erdncyz/touchguard-sdk-design.git", from: "1.0.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
-        .product(name: "TouchGuard", package: "touchguard")
+        .product(name: "TouchGuard", package: "touchguard-sdk-design")
     ])
 ]
 ```
@@ -69,7 +69,7 @@ Alternatifler kasıtlı olarak reddedildi. Birçok SDK'nın yaptığı şey `UIW
 |---|---|
 | `initialize(_ config: TouchGuardConfig = .init())` | idempotenttir; bir keychain okuması yapar. Başlangıçta main thread'de |
 | `start()` / `stop()` | gözlemi başlatır/bitirir. `stop()` bellek içi geçmişi (history) temizler |
-| `setUserId("usr_f298ab029")` | opak id'nizi (opaque id) ekler; kullanıcı değiştiyse oturumu döndürür (rotates) |
+| `setUserId("usr_f298ab029")` | opak id'nizi (opaque id) ekler; kullanıcı değiştiyse oturumu döndürür (rotates) ve değişikliği hemen raporlar |
 | `clearUser()` | çıkış yapma: `userId = nil`, yeni oturum, geçmiş atılır — raporlama anonim olarak devam eder |
 | `resetSession()` | yeni `sessionId`, geçmiş temizlenir, `installationId` korunur |
 | `setContext(.payment)` | kullanıcının ne yaptığını etiketler. Raporlanır; kararı (verdict) asla değiştirmez |
@@ -107,6 +107,8 @@ if let account = session.currentAccount {
 
 Burada iki tuzak var. Oturum açmış bir kullanıcı modeli (user model), genellikle uygulamada e-postayı, görünen adı (display name) *ve* erişim belirtecini (access token) taşıyan tek tiptir ve bunların hepsi istediğiniz alandan sadece birkaç karakter uzaklıktadır — bilinçli olarak opak sayısal anahtarı seçin. Ve çıkışta `clearUser()` çağrısı kozmetik değildir: yeni bir oturum başlatır, böylece paylaşılan bir telefondaki (handset) bir sonraki kişi öncekinin gesture geçmişini devralmaz (§82). Anonim raporlama tam olarak desteklenir ve durmaz: `clearUser()` oturumu döndürür (rotates), `stop()` çağrısı yapmaz, bu nedenle SDK analiz etmeye ve `userId` olmadan raporlamaya devam eder. Arka uç (backend), bu trafik için hiçbir kullanıcı satırı oluşturmaz; bu nedenle, konsolda (`GET /v1/installations?identity=anonymous`) Kullanıcılar altında değil Kurulumlar (Installations) altında görünür — çıkış yaptıktan sonra boş bir kullanıcı listesi "kimsenin oturum açmadığı" anlamına gelir, "raporlamanın durduğu" anlamına gelmez.
 
+Kimlik değişikliği, siz yaptığınız anda raporlanır ve taşıma katmanının (transport) hız sınırlayıcısının düşürmesine izin verilmeyen tek rapordur. Arka uç, bir kurulumu en yeni raporun adını verdiği kişiye bağlar ve SDK'nın gönderdiği başka hiçbir şey bu bilgiyi taşımaz: oturum açıp ardından ekrana dokunmadan okuyan bir kişi yeni bir analiz üretmez, dolayısıyla bir sonraki gesture'ı beklemeye bırakılan bir girişte cihaz konsolda çıkış yapmış olarak kalırdı. Aynı nedenle, bir rapor yoldayken kullanıcı değiştiyse o rapor gönderilmez, atılır — artık doğru olmayan bir durumu anlatır.
+
 ### Neler kalıcı hale getirilir (persisted)
 
 `com.touchguard.identity` servisi altında, keychain'de rastgele bir UUID olan `installationId`:
@@ -123,9 +125,9 @@ Eşikler (Thresholds) yapılandırmadır, asla koddaki sabitler (constants) değ
 
 ```swift
 var config = TouchGuardConfig()
-config.detection.minimumGestures = 10        // asla tek bir dokunmada karar vermeyin
+config.detection.minimumGestures = 3         // asla tek bir dokunmada karar vermeyin
 config.detection.automationThreshold = 0.75
-config.detection.minimumConfidence = 0.60
+config.detection.minimumConfidence = 0.50
 config.detection.maxGestureHistory = 100     // RAM sınırı ve gizlilik sınırı
 config.privacyMode = .strict                 // üretim varsayılanı
 config.sessionTimeoutMinutes = 30
@@ -211,7 +213,7 @@ Bir entegrasyonun uğraşmak zorunda kalmaması için modülün hallettikleri:
 | Konu (Concern) | Davranış (Behaviour) |
 |---|---|
 | İmzalama (Signing) | `HMAC-SHA256(key, "ts.nonce.sha256(body))")`, tam olarak POST edilen byte'lar üzerinden imzalanır |
-| Kısıtlama (Throttling) | Her `minimumReportInterval` başına bir rapor, *deneme (attempt)* üzerine harcanır, böylece bir kesinti 4 Hz'de tekrar denenemez |
+| Kısıtlama (Throttling) | Her `minimumReportInterval` başına bir rapor, *deneme (attempt)* üzerine harcanır, böylece bir kesinti 4 Hz'de tekrar denenemez. Giriş veya çıkış bunun dışındadır: yuvayı (slot) yine harcar ama asla düşürülmez |
 | Anahtar depolama (Key storage) | keychain, `AfterFirstUnlockThisDeviceOnly`, senkronize edilemez (non-synchronizable), kurulum başına |
 | Anahtar yenileme (Key refresh) | Bir `401` önbelleğe alınan anahtarı atar, yeniden getirir ve yeni bir nonce ile **bir kez** tekrar dener |
 | Soğuk başlangıç yarışları (Cold-start races) | single-flight (tek uçuş), bu nedenle eşzamanlı iki rapor tek bir sağlama (provisioning) çağrısına neden olur |
@@ -288,7 +290,7 @@ Burada üç şey sorun çıkarır (bite):
 - **ATS.** Düz bir HTTP (plain-HTTP) LAN adresi, ana uygulamanın `Info.plist` dosyasında `NSAllowsArbitraryLoads` (veya o adres için bir `NSExceptionDomains` girdisi) gerektirir. Sadece hata ayıklama (Debug) yapıları (builds) için.
 - **Bunu `#if DEBUG` arkasında tutun.** Veri alma (ingest) anahtarı dahil: bir sürüm (release) yapısı hiçbir TouchGuard uç noktası (endpoint) ve kimlik bilgisi (credential) içermemelidir. Üretimde (production), aktarım (transport), ana uygulamanın kendi kimliği doğrulanmış arka ucundan (backend) çalışma zamanında (runtime) kurulum başına (per-installation) bir anahtar alır.
 
-**4. İzleyin.** `open http://<mac-ip>:8000/ui` — girilecek bir anahtar yoktur — ve kurulum (installation), hareket sayısı (gesture count), insan/otomasyon/kararsız (undecided) çeteleleri (tallies) ve oturum başına bir satır (uygulamaya her ziyaret için bir tane, çünkü uygulama ön plana (foreground) döndüğünde entegrasyon oturumu döndürür) içeren bir cihaz satırı olarak görünür. Uygulama `.balanced` modunda raporlama yaptığında satırı açmak, türüne göre bu hareketlerin ne olduğunu da gösterir; `.strict` modunda sayfa sıfır göstermek yerine dökümün (breakdown) gönderilmediğini söyler. İlk on hareket (gesture) için `UNKNOWN` bekleyin — bu `minimumGestures` kuralıdır, bir hata (failure) değildir (§27).
+**4. İzleyin.** `open http://<mac-ip>:8000/ui` — girilecek bir anahtar yoktur — ve kurulum (installation), hareket sayısı (gesture count), insan/otomasyon/kararsız (undecided) çeteleleri (tallies) ve oturum başına bir satır (uygulamaya her ziyaret için bir tane, çünkü uygulama ön plana (foreground) döndüğünde entegrasyon oturumu döndürür) içeren bir cihaz satırı olarak görünür. Uygulama `.balanced` modunda raporlama yaptığında satırı açmak, türüne göre bu hareketlerin ne olduğunu da gösterir; `.strict` modunda sayfa sıfır göstermek yerine dökümün (breakdown) gönderilmediğini söyler. İlk üç hareket (gesture) için `UNKNOWN`, yaklaşık dördüncüden itibaren bir karar bekleyin — bu, güven (confidence) tabanının işini yapmasıdır, bir hata (failure) değildir (§27).
 
 **Veya tüm düzeneği (rig) tek bir komutta kontrol edin.** `tools/verify_ios_integration.py` Mac'te çalışır ve arka ucun (backend) dışında bozulan (break) parçaları test eder — geri döngüye (loopback) bağlı, bu yüzden hiçbir cihazın ulaşamayacağı API, DHCP tarafından geride bırakılan bir temel (base) URL, ATS, eski (stale) bir anahtar:
 

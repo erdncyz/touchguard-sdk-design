@@ -1,0 +1,131 @@
+{
+  "name": "boundary-three-gestures",
+  "specVersion": 1,
+  "description": "3 human taps: at minimumGestures, but no behavioral signal has enough input yet, so only environment is AVAILABLE. The confidence floor -- not the gesture count -- must withhold the verdict: UNKNOWN/LOW_CONFIDENCE.",
+  "category": "boundary",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 411.187637,
+      "y": 2367.737909,
+      "pressure": 0.350308,
+      "major": 10.331569
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 1.057777,
+      "x": 412.044414,
+      "y": 2366.311089,
+      "pressure": 0.592475,
+      "major": 11.79211
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.115553,
+      "x": 411.248006,
+      "y": 2367.014144,
+      "pressure": 0.310825,
+      "major": 8.264062
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 2.203856,
+      "x": 646.04346,
+      "y": 1084.613317,
+      "pressure": 0.350784,
+      "major": 10.093335
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.246426,
+      "x": 644.092438,
+      "y": 1086.084658,
+      "pressure": 0.571747,
+      "major": 9.040893
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 2.288995,
+      "x": 647.424579,
+      "y": 1082.973912,
+      "pressure": 0.58665,
+      "major": 10.102983
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 2.331565,
+      "x": 646.81086,
+      "y": 1083.607484,
+      "pressure": 0.345926,
+      "major": 10.988599
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.217086,
+      "x": 1015.882303,
+      "y": 1086.320444,
+      "pressure": 0.313203,
+      "major": 9.222741
+    },
+    {
+      "pointerId": 0,
+      "phase": "MOVE",
+      "t": 3.259008,
+      "x": 1016.771066,
+      "y": 1084.86567,
+      "pressure": 0.588665,
+      "major": 10.386876
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.300929,
+      "x": 1014.976767,
+      "y": 1084.216147,
+      "pressure": 0.36071,
+      "major": 8.180184
+    }
+  ],
+  "expected": {
+    "classification": "UNKNOWN",
+    "classificationReason": "LOW_CONFIDENCE",
+    "gestureCount": 3,
+    "gestureTypes": {
+      "TAP": 3
+    },
+    "signals": {
+      "timing": {
+        "availability": "UNKNOWN"
+      },
+      "repetition": {
+        "availability": "UNKNOWN"
+      },
+      "trajectory": {
+        "availability": "UNKNOWN"
+      },
+      "coordinate": {
+        "availability": "UNKNOWN"
+      },
+      "environment": {
+        "availability": "AVAILABLE",
+        "value": 0.0
+      }
+    },
+    "automationScore": 0.0,
+    "confidence": 0.298
+  }
+}

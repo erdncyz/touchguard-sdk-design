@@ -89,7 +89,7 @@ class AnalyzerTest {
     @Test
     fun `too few gestures yields UNKNOWN rather than a guess`() {
         val history = GestureHistory(100)
-        fixedTaps(4).forEach { history.add(it) }
+        fixedTaps(2).forEach { history.add(it) }
         val analyzer = Analyzer(history, StepClock())
 
         val result = analyzer.evaluateNow(screen, DetectionConfig(), false)
@@ -147,10 +147,10 @@ class AnalyzerTest {
         val (fixed, problems) = broken.validated()
 
         assertTrue("the violations must be reported, not swallowed", problems.size >= 3)
-        assertEquals(10, fixed.minimumGestures)
+        assertEquals(3, fixed.minimumGestures)
         assertEquals(0.30, fixed.humanThreshold, 0.0)
         assertEquals(0.75, fixed.automationThreshold, 0.0)
-        assertEquals(0.60, fixed.minimumConfidence, 0.0)
+        assertEquals(0.50, fixed.minimumConfidence, 0.0)
 
         val history = GestureHistory(100)
         fixedTaps(24).forEach { history.add(it) }
