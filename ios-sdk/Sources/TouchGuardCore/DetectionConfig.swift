@@ -59,6 +59,8 @@ public struct DetectionConfig: Sendable, Equatable {
     public var decisiveDupGestureMin: Double
     public var decisiveMinPairs: Int
     public var decisiveMinGestures: Int
+    public var decisiveDurationCvMax: Double
+    public var decisiveMinTapDurations: Int
     public var decisiveScoreFloor: Double
     public var confidenceFullSampleCount: Int
     public var accessibilitySampleMultiplier: Int
@@ -77,6 +79,8 @@ public struct DetectionConfig: Sendable, Equatable {
         decisiveDupGestureMin: Double = 0.60,
         decisiveMinPairs: Int = 12,
         decisiveMinGestures: Int = 8,
+        decisiveDurationCvMax: Double = 0.02,
+        decisiveMinTapDurations: Int = 8,
         decisiveScoreFloor: Double = 0.90,
         confidenceFullSampleCount: Int = 8,
         accessibilitySampleMultiplier: Int = 3,
@@ -94,6 +98,8 @@ public struct DetectionConfig: Sendable, Equatable {
         self.decisiveDupGestureMin = decisiveDupGestureMin
         self.decisiveMinPairs = decisiveMinPairs
         self.decisiveMinGestures = decisiveMinGestures
+        self.decisiveDurationCvMax = decisiveDurationCvMax
+        self.decisiveMinTapDurations = decisiveMinTapDurations
         self.decisiveScoreFloor = decisiveScoreFloor
         self.confidenceFullSampleCount = confidenceFullSampleCount
         self.accessibilitySampleMultiplier = accessibilitySampleMultiplier
@@ -159,6 +165,11 @@ public struct DetectionConfig: Sendable, Equatable {
             problems.append(Violation(field: "signalWeights", message: "must be non-negative and sum > 0; using defaults"))
             c.signalWeights = d.signalWeights
         }
+        if !inUnit(decisiveDurationCvMax) || decisiveMinTapDurations < 1 {
+            problems.append(Violation(field: "decisiveFixedHold", message: "out of range; using defaults"))
+            c.decisiveDurationCvMax = d.decisiveDurationCvMax
+            c.decisiveMinTapDurations = d.decisiveMinTapDurations
+        }
         if !inUnit(corroborationSignalMin) || corroborationRequiredSignals < 1 {
             problems.append(Violation(field: "corroboration", message: "out of range; using defaults"))
             c.corroborationSignalMin = d.corroborationSignalMin
@@ -171,5 +182,5 @@ public struct DetectionConfig: Sendable, Equatable {
     private func inUnit(_ x: Double) -> Bool { !x.isNaN && x >= 0.0 && x <= 1.0 }
 
     public static let specVersion: Int = 1
-    public static let modelVersion: String = "1.1.0"
+    public static let modelVersion: String = "1.2.0"
 }

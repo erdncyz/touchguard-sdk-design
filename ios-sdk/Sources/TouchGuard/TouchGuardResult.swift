@@ -171,6 +171,8 @@ public struct DebugSnapshot: Sendable {
     public let details: [String: [(String, Double)]]
     public let strongSignalCount: Int
     public let decisiveReplay: Bool
+    /// The §6.3 override: tap hold times too uniform for a hand.
+    public let decisiveFixedHold: Bool
     public let configViolations: [DetectionConfig.Violation]
     public let samplesObserved: Int64
     public let analysisDurationMillis: Int64

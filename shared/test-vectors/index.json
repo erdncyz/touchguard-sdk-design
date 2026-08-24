@@ -39,9 +39,16 @@
     {
       "name": "bot-jittered-taps",
       "category": "automation",
-      "classification": "UNKNOWN",
+      "classification": "AUTOMATION",
       "gestureCount": 24,
       "sampleCount": 72
+    },
+    {
+      "name": "bot-appium-taps",
+      "category": "automation",
+      "classification": "AUTOMATION",
+      "gestureCount": 12,
+      "sampleCount": 24
     },
     {
       "name": "bot-linear-swipes",

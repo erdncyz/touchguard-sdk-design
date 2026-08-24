@@ -42,6 +42,28 @@ class AnalyzerTest {
         screen,
     )
 
+    /**
+     * An Appium/UIAutomator-style suite: every tap lands on a different control and the intervals
+     * are driver round-trip latency, so `repetition` and `coordinate` honestly read innocent and
+     * `timing` is only half-saturated. The one tell is the hold time, identical to the microsecond.
+     */
+    private fun scriptedTaps(count: Int): List<com.touchguard.core.Gesture> {
+        val latency = doubleArrayOf(3.10, 1.44, 4.87, 2.03, 5.21, 1.79, 3.66, 2.55, 4.12, 1.98, 3.41, 2.87)
+        return GestureBuilder.buildAll(
+            buildList {
+                var t = 1.0
+                for (i in 0 until count) {
+                    val x = 160.0 + ((i * 173) % 1120)
+                    val y = 420.0 + ((i * 397) % 2280)
+                    add(TouchSample(0, TouchPhase.DOWN, t, x, y))
+                    add(TouchSample(0, TouchPhase.UP, t + 0.1, x, y))
+                    t += 0.1 + latency[i % latency.size]
+                }
+            },
+            screen,
+        )
+    }
+
     @Test
     fun `the throttle admits the first run and then holds off`() {
         val clock = StepClock()
@@ -84,6 +106,67 @@ class AnalyzerTest {
         assertNotNull(result)
         assertNotEquals(TouchClassification.AUTOMATION, result!!.classification)
         assertTrue(result.accessibilityActive)
+    }
+
+    /** The section 6.3 override, and the reason it exists: the weighted mean gets this case wrong. */
+    @Test
+    fun `machine-uniform tap hold is decisive on its own`() {
+        val history = GestureHistory(100)
+        scriptedTaps(12).forEach { history.add(it) }
+        val analyzer = Analyzer(history, StepClock())
+
+        val result = analyzer.evaluateNow(screen, DetectionConfig(), accessibilityActive = false)!!
+
+        assertEquals(TouchClassification.AUTOMATION, result.classification)
+        assertTrue(result.decisiveFixedHold)
+        assertTrue(
+            "the point of the override is that no signal is even strong here -- if this starts " +
+                "passing the corroboration gate, the scenario has drifted and stopped testing 6.3",
+            result.strongSignalCount < 2,
+        )
+        assertTrue(
+            "and the graded score must still read human, or the override is not what caught it",
+            result.rawScore < DetectionConfig().humanThreshold,
+        )
+    }
+
+    /**
+     * The load-bearing exclusion. An assistive service holds every tap for an identical time too --
+     * `fp-accessibility-user` measures `durationCv = 0.0000` -- so the override's premise ("no hand
+     * does this") is measurably false there. Damping confidence alone is not enough: the *score*
+     * must not read 0.90, because host apps read `automationScore` directly.
+     */
+    @Test
+    fun `the fixed-hold override does not fire with accessibility active`() {
+        val history = GestureHistory(100)
+        scriptedTaps(24).forEach { history.add(it) }
+        val analyzer = Analyzer(history, StepClock())
+
+        val result = analyzer.evaluateNow(screen, DetectionConfig(), accessibilityActive = true)!!
+
+        assertTrue(!result.decisiveFixedHold)
+        assertNotEquals(TouchClassification.AUTOMATION, result.classification)
+        assertTrue(
+            "an assistive user must not be handed a 0.90 score, whatever the classification says",
+            result.automationScore < DetectionConfig().decisiveScoreFloor,
+        )
+    }
+
+    /**
+     * Eight is not decoration: at four taps a human can reach `durationCv = 0.035`, only 1.75x
+     * above the 0.02 threshold. The count is where the human floor clears it by ~6x.
+     */
+    @Test
+    fun `the fixed-hold override needs enough taps to rule out coincidence`() {
+        val config = DetectionConfig()
+        val history = GestureHistory(100)
+        scriptedTaps(config.decisiveMinTapDurations - 1).forEach { history.add(it) }
+        val analyzer = Analyzer(history, StepClock())
+
+        val result = analyzer.evaluateNow(screen, config, accessibilityActive = false)!!
+
+        assertTrue(!result.decisiveFixedHold)
+        assertNotEquals(TouchClassification.AUTOMATION, result.classification)
     }
 
     @Test

@@ -100,6 +100,7 @@ public enum DetectionEngine {
                 details: details,
                 strongSignalCount: 0,
                 decisiveReplay: false,
+                decisiveFixedHold: false,
                 accessibilityActive: accessibilityActive
             )
         }
@@ -125,6 +126,27 @@ public enum DetectionEngine {
                 && gestureCount >= config.decisiveMinGestures
             {
                 decisiveReplay = true
+                automationScore = Swift.max(automationScore, config.decisiveScoreFloor)
+            }
+        }
+
+        // §6.3 — machine-uniform tap hold time. Excluded when an assistive service is active:
+        // the override's premise is that no *hand* holds this uniformly, and an assistive service
+        // is a legitimate non-hand input source that measurably does (fp-accessibility-user reads
+        // durationCv = 0.0000). Damping it on confidence alone would still hand the host app an
+        // `automationScore` of 0.90 for a VoiceOver user, which is a false accusation whatever the
+        // classification says.
+        var decisiveFixedHold = false
+        if signals.timing.availability == .available,
+           let timingDetail = details["timing"],
+           let durationCv = timingDetail.number("durationCv"),
+           !accessibilityActive
+        {
+            let durationCount = timingDetail.number("durationCount") ?? 0.0
+            if durationCv <= config.decisiveDurationCvMax
+                && durationCount >= Double(config.decisiveMinTapDurations)
+            {
+                decisiveFixedHold = true
                 automationScore = Swift.max(automationScore, config.decisiveScoreFloor)
             }
         }
@@ -168,6 +190,7 @@ public enum DetectionEngine {
         fusionDetail.put("availableWeight", availableWeight)
         fusionDetail.put("strongSignals", Double(strongCount))
         fusionDetail.put("decisiveReplay", decisiveReplay)
+        fusionDetail.put("decisiveFixedHold", decisiveFixedHold)
         details["fusion"] = fusionDetail
 
         let classification: TouchClassification
@@ -202,6 +225,7 @@ public enum DetectionEngine {
             details: details,
             strongSignalCount: strongCount,
             decisiveReplay: decisiveReplay,
+            decisiveFixedHold: decisiveFixedHold,
             accessibilityActive: accessibilityActive
         )
     }

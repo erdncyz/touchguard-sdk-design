@@ -344,6 +344,7 @@ public object TouchGuard {
                     details = latest.details.mapValues { (_, d) -> d.numbers().toMap() },
                     strongSignalCount = latest.strongSignalCount,
                     decisiveReplay = latest.decisiveReplay,
+                    decisiveFixedHold = latest.decisiveFixedHold,
                     configViolations = configViolations,
                     samplesObserved = history?.totalSamples ?: 0,
                     analysisDurationMillis = analyzer?.lastAnalysisDurationMillis ?: 0,

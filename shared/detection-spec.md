@@ -1,6 +1,6 @@
 # TouchGuard Detection Specification
 
-**Spec version:** 1 · **modelVersion:** `1.1.0` · **schemaVersion:** `1`
+**Spec version:** 1 · **modelVersion:** `1.2.0` · **schemaVersion:** `1`
 **Status:** NORMATIVE. This document is the single source of truth for the detection engine.
 
 The Kotlin (`touchguard-core`) and Swift (`TouchGuardCore`) implementations are independent
@@ -433,9 +433,78 @@ superficially replay-like. Measured against `fp-repeated-scrolling`, human scrol
 and requires `repetition ≥ 0.95` on top. It also cannot trigger from tap sessions at all,
 since §5.2 only claims duplicates for path pairs.
 
-This is the **only** decisive override in V1. New ones must clear the same bar: a measured
-margin against the hardest human behavior that resembles them, recorded in
-Appendix B as a permanent regression vector.
+New overrides must clear the same bar: a measured margin against the hardest human behavior
+that resembles them, recorded in Appendix B as a permanent regression vector. §6.3 is the
+second and last one in V1.
+
+### 6.3 Decisive evidence override — machine-uniform tap hold
+
+Tap-only injected input defeats every graded signal at once, and not by accident:
+
+- `repetition` **cannot** exceed 0.0 for taps on different targets. §5.2 gives tap pairs only
+  the position (0.25) and duration (0.20) terms, so even two taps identical in both reach
+  `mean(s) = 0.20/0.45 ≈ 0.444`, below the 0.55 offset. Its 0.28 of weight votes "human" on
+  evidence it structurally cannot assess.
+- `trajectory` is UNKNOWN — there are no path gestures.
+- `environment` is UNAVAILABLE on a device without force sensing: `pressureCapable` is false,
+  and `areaFlat` needs three `major` samples inside one gesture, which a two-sample tap never
+  has (§5.5).
+- `intervalCv`, `intervalQuantization` and `intervalEntropy` all read innocent, because a
+  driver's round-trip latency is genuinely irregular. The script pays nothing for this.
+
+What survives is the finger-down duration, which the automation frameworks in the threat model
+do not expose — the same reasoning that already gives `durationCv` the heaviest weight in
+§5.1. But weight is not enough: with only `timing`, `repetition` and `coordinate` available, a
+saturated `durationCv` reaches just `0.28 × 0.35 / 0.68 = 0.144` of the final score. Measured
+on `bot-appium-taps`, the graded score is 0.235 — `HUMAN`, and it gets *better* for the
+attacker as the run grows longer.
+
+So, applied **after** §6.1 and independently of §6.2:
+
+```
+decisiveFixedHold = timing is AVAILABLE
+                    and durationCv is computed          (i.e. ≥ 3 tap durations, §5.1)
+                    and durationCount ≥ 8               (decisiveMinTapDurations)
+                    and durationCv    ≤ 0.02            (decisiveDurationCvMax)
+                    and NOT accessibilityActive
+
+if decisiveFixedHold:  automationScore = max(automationScore, 0.90)
+```
+
+`durationCount` is the number of tap durations `cv(D)` was measured over, published into the
+`timing` detail bag for this purpose.
+
+**The accessibility exclusion is normative and load-bearing.** An assistive service holds every
+tap for an identical time: `fp-accessibility-user` measures `durationCv = 0.0000`. The
+override's premise is that no *hand* holds this uniformly, and an assistive service is a
+legitimate non-hand input source for which that premise is measurably false. §7.1's rule that
+damping lands on confidence rather than the score governs the *weighted mean*; an override is
+by construction not the weighted mean, and relying on the confidence gate alone would still
+hand the host app an `automationScore` of 0.90 for a VoiceOver user. A host that reads the
+score rather than the label — which §52 explicitly invites — would then act on a false
+accusation whatever the classification says.
+
+**Empirical justification.** Three independent measurements, all reproducible with
+`shared/tools/probe.py`:
+
+| Hardest legitimate case | Lowest `durationCv` | Margin over 0.02 |
+|---|---|---|
+| Calibrated guard suite (`fp-no-pressure-device` is the floor) | 0.216 | 10.8× |
+| 599 synthetic human tap sessions at `n = 8` | 0.112 | 5.6× |
+| The same, with event timestamps quantized to a 60 Hz refresh boundary | 0.086 | 4.3× |
+
+The third row is why the threshold is not looser: display-refresh quantization is the only
+plausible mechanism by which a real hand could produce near-identical durations, and 0.02 stays
+clear of it. `durationCount ≥ 8` is why the threshold is not tighter — the human floor rises
+with the sample count (0.035 at 4 taps, 0.078 at 7, 0.112 at 8), and eight is where it clears
+0.02 by the ~6× margin §6.2 set as the precedent. At four taps the margin would be 1.75×.
+
+**Known limitation.** ±4 ms of jitter on the hold time takes `durationCv` to 0.024 and defeats
+this override; the graded score then returns to ≈ 0.205. This is the same class of limitation
+as §5.1's `intervalCv`: the tell is worthless against an attacker who knows to vary the
+quantity. It costs a W3C Actions `pause` per tap, which XCUITest's own `tap()` does not offer.
+Recorded here rather than tuned away, because the alternative — a looser threshold — spends
+false-positive margin the guard suite is not willing to give up.
 
 ## 7. `confidence`
 
@@ -550,6 +619,8 @@ decisiveRepetitionMin            = 0.95
 decisiveDupGestureMin            = 0.60
 decisiveMinPairs                 = 12
 decisiveMinGestures              = 8
+decisiveDurationCvMax            = 0.02
+decisiveMinTapDurations          = 8
 decisiveScoreFloor               = 0.90
 confidenceFullSampleCount        = 8
 accessibilitySampleMultiplier    = 3
@@ -670,27 +741,35 @@ against a `humanThreshold` of 0.30 and an `automationThreshold` of 0.75.
 
 `fp-accessibility-user` is the only one that does not reach `HUMAN`, and that is the intended
 outcome rather than a near-miss: synthesized assistive input is not behaviorally interpretable
-by this engine, so `UNKNOWN` is the truthful answer. It is protected twice over — by the
-corroboration gate and by the §7.1 confidence damping.
+by this engine, so `UNKNOWN` is the truthful answer. It is protected three times over — by the
+corroboration gate, by the §7.1 confidence damping, and by the §6.3 accessibility exclusion,
+which keeps its `automationScore` at 0.305 rather than letting the fixed-hold override raise it
+to 0.90. Its `durationCv` is 0.0000: it is the hardest adversary for §6.3 by a wide margin, and
+the only reason it is safe is that the exclusion is explicit.
 
 ### Measured detection coverage
 
 Same engine, same constants, run over the automation scenarios:
 
-| Vector | Threat | Score | Result |
-|---|---|---|---|
-| `bot-fixed-taps` | basic auto clicker / `adb shell input tap` | 1.000 | AUTOMATION |
-| `bot-linear-swipes` | scripted linear drags (UIAutomator/XCUITest) | 0.956 | AUTOMATION |
-| `bot-record-replay` | record/replay tooling | 0.900 | AUTOMATION |
-| `bot-jittered-taps` | human-like randomized automation | 0.730 | **UNKNOWN** |
+| Vector | Threat | Score | Caught by | Result |
+|---|---|---|---|---|
+| `bot-fixed-taps` | basic auto clicker / `adb shell input tap` | 1.000 | graded score | AUTOMATION |
+| `bot-linear-swipes` | scripted linear drags (UIAutomator/XCUITest) | 0.956 | graded score | AUTOMATION |
+| `bot-record-replay` | record/replay tooling | 0.900 | §6.2 replay | AUTOMATION |
+| `bot-jittered-taps` | human-like randomized automation | 0.900 | §6.3 fixed hold | AUTOMATION |
+| `bot-appium-taps` | Appium/XCUITest suite on distinct UI targets | 0.900 | §6.3 fixed hold | AUTOMATION |
 
-`bot-jittered-taps` is a **known miss**, recorded here rather than tuned away. It randomises
-coordinates and sleeps well enough that only `repetition` saturates, and its 0.730 lands just
-under the 0.75 threshold. Lowering the threshold to catch it would move `fp-metronomic-human`
-and `fp-fast-human-tapper` closer to the boundary, and §48 makes that trade unacceptable.
-The correct handling is the one §52 describes: the score, not just the label, goes to the
-backend risk engine, where 0.730 is actionable alongside other signals. See
-`docs/threat-model.md`.
+`bot-jittered-taps` was a **known miss** at 0.730 until `modelVersion` 1.2.0. It randomises
+coordinates and sleeps well enough that only `repetition` saturates, and lowering
+`automationThreshold` to reach 0.730 would have moved `fp-metronomic-human` and
+`fp-fast-human-tapper` closer to the boundary, which §48 forbids. §6.3 catches it instead
+without touching a threshold, because the quantity it never randomised was the press duration.
+
+`bot-appium-taps` is the vector §6.3 was written for, and the reason it is pinned: its
+`timing` reads 0.505, `repetition` 0.0, `coordinate` 0.0, `trajectory` UNKNOWN and
+`environment` UNAVAILABLE — `strongSignalCount` is **zero**, so the graded path and the §6.1
+gate both say "human". If a future change makes this vector pass through the graded score, the
+override has stopped being tested.
 
 ## Appendix C — reference material
 

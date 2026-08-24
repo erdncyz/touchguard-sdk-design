@@ -96,6 +96,8 @@ public class DebugSnapshot internal constructor(
     public val details: Map<String, Map<String, Double>>,
     public val strongSignalCount: Int,
     public val decisiveReplay: Boolean,
+    /** The section 6.3 override: tap hold times too uniform for a hand. */
+    public val decisiveFixedHold: Boolean,
     public val configViolations: List<DetectionConfig.Violation>,
     public val samplesObserved: Long,
     public val analysisDurationMillis: Long,

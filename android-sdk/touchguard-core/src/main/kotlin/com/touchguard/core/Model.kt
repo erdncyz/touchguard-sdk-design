@@ -160,5 +160,7 @@ public class AnalysisResult internal constructor(
     public val details: Map<String, SignalDetails>,
     public val strongSignalCount: Int,
     public val decisiveReplay: Boolean,
+    /** The section 6.3 override: tap hold times too uniform for a hand. Independent of [decisiveReplay]. */
+    public val decisiveFixedHold: Boolean,
     public val accessibilityActive: Boolean,
 )

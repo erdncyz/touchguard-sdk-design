@@ -340,6 +340,7 @@ public final class TouchGuard: @unchecked Sendable {
             details: details,
             strongSignalCount: latest.strongSignalCount,
             decisiveReplay: latest.decisiveReplay,
+            decisiveFixedHold: latest.decisiveFixedHold,
             configViolations: violations,
             samplesObserved: buffer?.totalSamples ?? 0,
             analysisDurationMillis: engine?.lastAnalysisDurationMillis ?? 0,

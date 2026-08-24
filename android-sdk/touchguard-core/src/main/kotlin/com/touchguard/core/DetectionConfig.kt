@@ -40,6 +40,8 @@ public data class DetectionConfig(
     val decisiveDupGestureMin: Double = 0.60,
     val decisiveMinPairs: Int = 12,
     val decisiveMinGestures: Int = 8,
+    val decisiveDurationCvMax: Double = 0.02,
+    val decisiveMinTapDurations: Int = 8,
     val decisiveScoreFloor: Double = 0.90,
     val confidenceFullSampleCount: Int = 8,
     val accessibilitySampleMultiplier: Int = 3,
@@ -111,6 +113,13 @@ public data class DetectionConfig(
             problems += Violation("signalWeights", "must be non-negative and sum > 0; using defaults")
             c = c.copy(signalWeights = d.signalWeights)
         }
+        if (decisiveDurationCvMax !in 0.0..1.0 || decisiveMinTapDurations < 1) {
+            problems += Violation("decisiveFixedHold", "out of range; using defaults")
+            c = c.copy(
+                decisiveDurationCvMax = d.decisiveDurationCvMax,
+                decisiveMinTapDurations = d.decisiveMinTapDurations,
+            )
+        }
         if (corroborationSignalMin !in 0.0..1.0 || corroborationRequiredSignals < 1) {
             problems += Violation("corroboration", "out of range; using defaults")
             c = c.copy(
@@ -123,6 +132,6 @@ public data class DetectionConfig(
 
     public companion object {
         public const val SPEC_VERSION: Int = 1
-        public const val MODEL_VERSION: String = "1.1.0"
+        public const val MODEL_VERSION: String = "1.2.0"
     }
 }

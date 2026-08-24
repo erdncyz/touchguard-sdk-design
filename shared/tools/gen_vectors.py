@@ -55,9 +55,17 @@ VECTORS: List[Tuple[str, str, str, int, int, List[Sample], Dict[str, bool]]] = [
 
     ("bot-jittered-taps", "automation",
      "Human-like randomized automation: coordinates and sleeps jittered, but sleeps are drawn "
-     "from a 100 ms grid and press duration is constant. A KNOWN MISS at the default "
-     "thresholds -- pinned here so any future change to that outcome is visible.",
+     "from a 100 ms grid and press duration is constant. Was a known miss at 0.730 until the "
+     "section 6.3 fixed-hold override; the constant press duration is what now carries it.",
      W, H, sc.bot_jittered_taps(), {}),
+
+    ("bot-appium-taps", "automation",
+     "Appium/XCUITest driving a real app, modelled from a field capture: taps on distinct UI "
+     "targets, so repetition is structurally 0.0; WebDriver latency makes the intervals "
+     "genuinely irregular; no path gestures, so trajectory is UNKNOWN; no force and two samples "
+     "per tap, so environment is UNAVAILABLE. Every graded signal reads human. Detection rests "
+     "entirely on the section 6.3 fixed-hold override.",
+     W, H, sc.bot_appium_taps(), {}),
 
     ("bot-linear-swipes", "automation",
      "Scripted linear drags: perfect straight lines at constant velocity.",

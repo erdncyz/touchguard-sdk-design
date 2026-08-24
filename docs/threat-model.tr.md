@@ -32,7 +32,7 @@ Aşağıdaki ölçülen sayılar, referans motoru aracılığıyla `shared/test-
 | T8 kaydet / oynat | **orta** | tekrarlama (kesin geçersiz kılma) |
 | T9 emülatör botu | emülatör olarak değil, otomasyonu olarak algılanır | ortam yalnızca bağlamdır |
 | T10 betikli hareketler | **güçlü** | yol verimliliği + hız CV'si |
-| T11 insana benzeyen rastgele otomasyon | **zayıf** — bilinen kaçırma | zamanlama kuantizasyonu |
+| T11 insana benzeyen rastgele otomasyon | **orta** | zamanlama kuantizasyonu, tekdüze basma süresi (§6.3) |
 | T12 çalışma zamanı kancalama (Frida/Xposed) | **algılanmadı** | V1 için kapsam dışı |
 | T13 yamalı SDK | **istemci tarafında algılanamaz** | arka uç sorumluluğu |
 
@@ -127,6 +127,15 @@ erişilebilirlik API'sini kullanan üçüncü taraf otomasyon uygulamaları.
 olarak `minimumConfidence` değerine eşit ya da onun altında tutulur; böylece girdi ne kadar temiz
 görünürse görünsün sönümlenmiş güven tabanı geçemez.
 
+Bastırma (suppression) yalnızca güvenilirlikten ibaret değildir. §6.3 sabit-basma geçersiz kılması,
+bir yardımcı teknoloji servisi etkinken açıkça devre dışı bırakılır; çünkü o kuralın dayanağı —
+hiçbir *elin* bir dokunuşu bu kadar tekdüze tutmadığı — burada ölçülebilir biçimde yanlıştır:
+`fp-accessibility-user` `durationCv = 0.0000` okur, kuralın karşılaştığı en zor tek girdi.
+Yalnızca güveni sönümlemek, bir VoiceOver kullanıcısı için ana uygulamaya hâlâ 0.90'lık bir
+`automationScore` verirdi ve ana uygulamalar bu sayıyı doğrudan okur. Bu yüzden koruma artık üç
+katmanlıdır: yükseltilmiş hareket tabanı, yarıya indirilmiş güvenilirlik ve hiç tetiklenmeyen bir
+geçersiz kılma.
+
 **Sınırlamalar, açıkça ifade edildiğinde.** Bu gerçek ve bilerek kabul edilen bir boşluktur. `AccessibilityService` 
 üzerine inşa edilmiş bir Android otomasyon 
 uygulaması, olay düzeyinde, Switch Access kullanıcısının ürettiği olaylarla aynı olayları üretir — çünkü 
@@ -206,21 +215,37 @@ genellikle *tekdüzedir*; ve uykular genellikle kaba bir ızgaradan
 sıklıkla sabit bırakılır çünkü bu, betik yazarının asla üzerinde düşünmediği bir 
 uygulama detayıdır — bu nedenle `durationCv`, en büyük zamanlama alt ağırlığını (0.35) taşır.
 
-**Ölçülen: `bot-jittered-taps` → UNKNOWN, skor 0.730, güvenilirlik 0.829. Bu,
-`automationThreshold` değerinin 0.020 altında olan bilinen bir kaçırmadır**.
+**Ölçülen: `bot-jittered-taps` → AUTOMATION, skor 0.900, güvenilirlik 0.829; §6.3 geçersiz
+kılması (override) üzerinden.** *Kademeli* (graded) skoru 0.730'dur — `automationThreshold`
+değerinin 0.020 altında — ve V1'in ömrünün büyük kısmında bu, belgelenmiş bir kaçırmaydı.
 
-Ortadan kaldırılmak yerine kaydedilmiştir. Eşiği 0.72'ye düşürmek bunu yakalar, ancak aynı zamanda
-`fp-metronomic-human` (0.207) ve `fp-fast-human-tapper` (0.189)'ı sınıra doğru iter ve
-gerçek kullanıcıları güvende tutan marjı aşındırır. Yanlış pozitiflerin birincil başarısızlık
-modu olduğu göz önüne alındığında, bu değiş tokuş reddedilir. Vektör, bu sonuçtaki
-gelecekteki herhangi bir değişikliğin üretimde keşfedilmek yerine bir diff'te görünür olması için test paketine sabitlenmiştir.
+Asla ortadan kaldırılarak (tuned away) çözülmedi, bugün de öyle. Eşiği 0.72'ye düşürmek bunu
+yakalardı, ancak aynı zamanda `fp-metronomic-human` (0.207) ve `fp-fast-human-tapper` (0.189)'ı
+sınıra doğru iter ve gerçek kullanıcıları güvende tutan marjı aşındırırdı. Yanlış pozitiflerin
+birincil başarısızlık modu olduğu göz önüne alındığında, bu değiş tokuş reddedildi. Aradaki
+boşluğu kapatan şey daha gevşek bir sınır değil, yeni bir kanıt oldu: algılama şartnamesi §6.3,
+≥ 8 dokunuş üzerinde `durationCv ≤ 0.02` olan bir basma süresini kendi başına belirleyici sayar.
+Kalibrasyon tablosundaki her yanlış-pozitif koruma skoru öncesi ve sonrasında bit-bit aynıdır.
 
-Azaltma mimaridir, sayısal değil: arka uç **sadece etiketi değil, skoru (0.730) alır**. 
-Bir risk motoru, SDK'nın tek başına doğru bir şekilde suçlamayı reddettiği durumlarda, hesap yaşı, IP itibarı ve eylem 
-hızıyla birlikte 0.73'e göre hareket edebilir.
+Aynı geçersiz kılma, hiçbir şeyi titretmeyen (jitter) çerçeve-güdümlü otomasyonu da yakalar —
+gerçek bir uygulamayı süren Appium, XCUITest, UIAutomator. Bu durum titreşimli bir bottan *daha
+zordur*, daha kolay değil: dokunuşlar farklı kontrollere indiği için `repetition` yapısal olarak
+0.0'a sabitlenir, aralıklar gerçek WebDriver gidiş-dönüş gecikmesidir, yol (path) olmadığı için
+`trajectory` UNKNOWN'dır ve kuvvet okuması olmayan iki-örnekli bir dokunuş `environment`'ı
+UNAVAILABLE bırakır. Kademeli skoru 0.235'tir — HUMAN — ve koşu uzadıkça saldırgan için *iyileşir*.
+`bot-appium-taps` bunu `strongSignalCount == 0` ile 0.900'e sabitler; bu da yakalayanın ağırlıklı
+ortalama değil, geçersiz kılma olduğunun kanıtıdır.
 
-**Sınırlamalar.** Eylemler arası gecikmeleri log-normal dağılımdan (log-normal distribution) örnekleyen, basma 
-süresini değiştiren ve kaydedilmiş yolları interpole eden bir saldırgan, V1'in dokunma özellikleriyle yakalanmayacaktır. Bu,
+Mimari azaltma altta hâlâ geçerlidir: arka uç **sadece etiketi değil, skoru alır**; böylece bir
+risk motoru, SDK'nın tek başına doğru bir şekilde suçlamayı reddettiği eşik-altı 0.73'ü hesap
+yaşı, IP itibarı ve eylem hızıyla birleştirerek değerlendirebilir.
+
+**Sınırlamalar.** §6.3'ün saldırgana maliyeti tam olarak tek satırdır: basma süresini ±4 ms
+titretmek `durationCv`'yi 0.024'e çıkarır ve skoru ≈0.205'e geri döndürür. Bu gizlenmiş değil,
+kayda geçirilmiştir — kalan (residual) T11 riski budur ve §6.3'ün otomasyonu bitirmek yerine
+maliyetini yükseltmesinin nedenidir. Daha genel olarak, eylemler arası gecikmeleri log-normal
+dağılımdan (log-normal distribution) örnekleyen, basma süresini değiştiren ve kaydedilmiş yolları
+interpole eden bir saldırgan, V1'in dokunma özellikleriyle yakalanmayacaktır. Bu,
 cihaz üzerinde davranış analizinin kabul edilen tavanıdır. Aday V2 sinyalleri (dokunma ile ivmeölçer/
 jiroskop korelasyonu — gerçek bir parmak cihazı hareket ettirir, enjekte edilen bir olay hareket ettirmez) 
 algılama spesifikasyonu, §11'de V1 kapsamı dışında olarak belgelenmiştir.

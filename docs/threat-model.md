@@ -30,7 +30,7 @@ Measured numbers below come from `shared/test-vectors/` via the reference engine
 | T8 record / replay | **moderate** | repetition (decisive override) |
 | T9 emulator bot | detected as its automation, not as emulator | environment is context only |
 | T10 scripted gestures | **strong** | path efficiency + velocity CV |
-| T11 human-like randomized automation | **weak** — known miss | timing quantization |
+| T11 human-like randomized automation | **moderate** | timing quantization, uniform hold time (§6.3) |
 | T12 runtime hooking (Frida/Xposed) | **not detected** | out of scope for V1 |
 | T13 patched SDK | **not detectable client-side** | backend responsibility |
 
@@ -127,6 +127,14 @@ Android, third-party automation apps that use the accessibility API.
 `minimumConfidence` on purpose, so that damped confidence can never clear the floor however
 clean the input looks.
 
+The suppression is not confidence alone. The §6.3 fixed-hold override is explicitly excluded when
+an assistive service is active, because that override's premise — no *hand* holds a tap this
+uniformly — is measurably false here: `fp-accessibility-user` reads `durationCv = 0.0000`, the
+single hardest input the rule faces. Damping confidence would still have handed the host app an
+`automationScore` of 0.90 for a VoiceOver user, and host apps read that number directly. So the
+protection now runs three deep: raised gesture floor, halved confidence, and an override that
+does not fire at all.
+
 **Limitations, stated plainly.** This is a real and knowingly accepted gap. An Android automation
 app built on `AccessibilityService` produces events that are, at the event level, identical to
 those a Switch Access user produces — because they use the same OS mechanism. There is no
@@ -205,21 +213,36 @@ heavy-tailed and autocorrelated; and sleeps are typically drawn from a coarse gr
 frequently left constant because it is an implementation detail the script author never thinks
 about — hence `durationCv` carries the largest timing sub-weight (0.35).
 
-**Measured: `bot-jittered-taps` → UNKNOWN, score 0.730, confidence 0.829. This is a known
-miss**, 0.020 below `automationThreshold`.
+**Measured: `bot-jittered-taps` → AUTOMATION, score 0.900, confidence 0.829, via the §6.3
+override.** Its *graded* score is 0.730 — 0.020 below `automationThreshold`, and for most of V1's
+life this was a documented miss.
 
-It is recorded rather than tuned away. Lowering the threshold to 0.72 would catch it, but it would
-also move `fp-metronomic-human` (0.207) and `fp-fast-human-tapper` (0.189) toward the boundary and
-erode the margin that keeps real users safe. Given that false positives are the primary failure
-mode, that trade is refused. The vector is pinned in the test suite so that any future change to
-this outcome is visible in a diff rather than discovered in production.
+It was never tuned away, and it still isn't. Lowering the threshold to 0.72 would have caught it,
+but it would also have moved `fp-metronomic-human` (0.207) and `fp-fast-human-tapper` (0.189)
+toward the boundary and eroded the margin that keeps real users safe. Given that false positives
+are the primary failure mode, that trade was refused. What closed the gap instead was a new piece
+of evidence, not a looser boundary: detection spec §6.3 treats a tap hold time with
+`durationCv ≤ 0.02` over ≥ 8 taps as decisive on its own. Every false-positive guard score in the
+calibration table is byte-identical before and after.
 
-The mitigation is architectural, not numerical: the backend receives the **score (0.730), not just
-the label**. A risk engine can act on 0.73 combined with account age, IP reputation and action
-velocity, where the SDK alone correctly declines to accuse.
+The same override is what catches framework-driven automation that jitters nothing at all —
+Appium, XCUITest, UIAutomator driving a real app. That case is *harder* than a jittered bot, not
+easier: taps land on different controls so `repetition` is structurally pinned at 0.0, the
+intervals are genuine WebDriver round-trip latency, there are no paths so `trajectory` is UNKNOWN,
+and a two-sample tap with no force reading leaves `environment` UNAVAILABLE. Its graded score is
+0.235 — HUMAN — and it *improves* for the attacker as the run lengthens. `bot-appium-taps` pins it
+at 0.900 with `strongSignalCount == 0`, which is the proof that the override and not the weighted
+mean is what caught it.
 
-**Limitations.** An attacker who samples inter-action delays from a log-normal distribution, varies
-press duration, and interpolates recorded paths will not be caught by V1's touch features. This is
+The architectural mitigation still stands underneath: the backend receives the **score, not just
+the label**, so a risk engine can act on a sub-threshold 0.73 combined with account age, IP
+reputation and action velocity, where the SDK alone correctly declines to accuse.
+
+**Limitations.** §6.3 costs the attacker exactly one line: jittering the hold time by ±4 ms lifts
+`durationCv` to 0.024 and returns the score to ≈0.205. This is recorded, not hidden — it is the
+residual T11 risk, and the reason §6.3 raises the cost of automation rather than ending it. More
+broadly, an attacker who samples inter-action delays from a log-normal distribution, varies press
+duration, and interpolates recorded paths will not be caught by V1's touch features. This is
 the acknowledged ceiling of on-device behavioral analysis. Candidate V2 signals (accelerometer/
 gyroscope correlation with touch — a real finger moves the device, an injected event does not) are
 documented as out of V1 scope in the detection spec, §11.

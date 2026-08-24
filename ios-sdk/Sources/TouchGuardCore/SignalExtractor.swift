@@ -88,6 +88,9 @@ enum SignalExtractor {
                 terms.append(Term(wDurationCv, risk))
                 detail.put("durationCv", c)
                 detail.put("durationCvRisk", risk)
+                // Published for the §6.3 override, which needs the sample count behind the CV:
+                // three identical holds are a coincidence, eight are a machine.
+                detail.put("durationCount", Double(durations.count))
             }
         }
 

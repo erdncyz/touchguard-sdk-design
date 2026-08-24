@@ -1,7 +1,7 @@
 {
   "name": "bot-jittered-taps",
   "specVersion": 1,
-  "description": "Human-like randomized automation: coordinates and sleeps jittered, but sleeps are drawn from a 100 ms grid and press duration is constant. A KNOWN MISS at the default thresholds -- pinned here so any future change to that outcome is visible.",
+  "description": "Human-like randomized automation: coordinates and sleeps jittered, but sleeps are drawn from a 100 ms grid and press duration is constant. Was a known miss at 0.730 until the section 6.3 fixed-hold override; the constant press duration is what now carries it.",
   "category": "automation",
   "screen": {
     "width": 1440,
@@ -659,8 +659,8 @@
     }
   ],
   "expected": {
-    "classification": "UNKNOWN",
-    "classificationReason": "INDETERMINATE",
+    "classification": "AUTOMATION",
+    "classificationReason": "SCORE_AUTOMATION",
     "gestureCount": 24,
     "gestureTypes": {
       "DOUBLE_TAP": 9,
@@ -686,7 +686,7 @@
         "availability": "UNAVAILABLE"
       }
     },
-    "automationScore": 0.73,
+    "automationScore": 0.9,
     "confidence": 0.829
   }
 }

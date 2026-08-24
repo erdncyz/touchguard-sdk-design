@@ -99,7 +99,7 @@ final class PrivacyModeTests: XCTestCase {
         let p = payload(.strict)
         XCTAssertEqual(p.schemaVersion, 1)
         XCTAssertEqual(p.specVersion, 1)
-        XCTAssertEqual(p.modelVersion, "1.1.0")
+        XCTAssertEqual(p.modelVersion, "1.2.0")
         XCTAssertEqual(p.sdkVersion, TouchGuardConfig.sdkVersion)
     }
 

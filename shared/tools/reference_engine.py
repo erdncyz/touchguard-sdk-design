@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 SPEC_VERSION = 1
-MODEL_VERSION = "1.1.0"
+MODEL_VERSION = "1.2.0"
 
 DEFAULT_CONFIG: Dict[str, object] = {
     "minimumGestures": 3,
@@ -36,6 +36,8 @@ DEFAULT_CONFIG: Dict[str, object] = {
     "decisiveDupGestureMin": 0.60,
     "decisiveMinPairs": 12,
     "decisiveMinGestures": 8,
+    "decisiveDurationCvMax": 0.02,
+    "decisiveMinTapDurations": 8,
     "decisiveScoreFloor": 0.90,
     "confidenceFullSampleCount": 8,
     "accessibilitySampleMultiplier": 3,
@@ -379,6 +381,9 @@ def signal_timing(gestures: Sequence[Gesture]) -> Tuple[Optional[float], str, Di
             terms.append((0.35, risk))
             detail["durationCv"] = c
             detail["durationCvRisk"] = risk
+            # Published for the section 6.3 override, which needs to know how many taps the CV was
+            # measured over: three identical holds are a coincidence, eight are a machine.
+            detail["durationCount"] = float(len(durations))
 
     value = weighted_mean(terms)
     if value is None:
@@ -745,8 +750,18 @@ def evaluate(samples: Sequence[Sample], width: int, height: int,
             decisive = True
             automation_score = max(automation_score, float(cfg["decisiveScoreFloor"]))
 
+    td = details["timing"]
+    fixed_hold = False
+    if (isinstance(td, dict) and signals["timing"][1] == AVAILABLE
+            and not accessibility_active and "durationCv" in td):
+        if (float(td["durationCv"]) <= float(cfg["decisiveDurationCvMax"])
+                and int(td.get("durationCount", 0)) >= int(cfg["decisiveMinTapDurations"])):
+            fixed_hold = True
+            automation_score = max(automation_score, float(cfg["decisiveScoreFloor"]))
+
     automation_score = clamp01(automation_score)
     details["decisiveReplay"] = decisive
+    details["decisiveFixedHold"] = fixed_hold
     details["strongSignals"] = strong
 
     c1 = clamp01(gesture_count / float(cfg["confidenceFullSampleCount"]))

@@ -142,7 +142,7 @@ A weighted mean cannot express *"one dimension is conclusive."* Record/replay is
 case: the replayed paths really were human, so timing (0.297) and trajectory (0.128) honestly read
 innocent and average the conclusive repetition finding (1.000) down to 0.470 — `UNKNOWN`.
 
-So one narrow override exists (spec §6.2), with four simultaneous guards:
+So two narrow overrides exist. The first (spec §6.2) has four simultaneous guards:
 
 ```
 repetition AVAILABLE and repetition ≥ 0.95 and dupGestureFraction ≥ 0.60
@@ -152,6 +152,45 @@ repetition AVAILABLE and repetition ≥ 0.95 and dupGestureFraction ≥ 0.60
 
 The 0.60 duplicate-gesture threshold is calibrated against the hardest legitimate lookalike:
 a human repeatedly scrolling a feed, which measures 0.10. A ~6× margin is the safety budget.
+
+### The second override: machine-uniform tap hold
+
+Tap-only injected input — an Appium or XCUITest suite tapping through a real app — defeats every
+graded signal simultaneously, and each one is *honestly* wrong:
+
+- `repetition` reads 0.0 and **cannot read otherwise**. Taps on different targets compare on
+  position and duration only, so the arithmetic ceiling is `0.20/0.45 ≈ 0.444`, under the 0.55
+  offset. Its 0.28 of weight votes "human" on a question it cannot answer.
+- `trajectory` is UNKNOWN — no paths.
+- `environment` is UNAVAILABLE — no force sensor, and a two-sample tap never meets `areaFlat`'s
+  three-sample floor.
+- The interval features read innocent because WebDriver round-trip latency is genuinely
+  irregular. The script gets that for free.
+
+The one thing left is the press duration, identical to the microsecond. But a saturated
+`durationCv` is worth only `0.28 × 0.35 / 0.68 = 0.144` of the score, so the graded verdict on
+`bot-appium-taps` is 0.235 — HUMAN, and *improving* for the attacker as the run gets longer.
+
+```
+timing AVAILABLE and durationCv ≤ 0.02 and durationCount ≥ 8
+  and NOT accessibilityActive
+    → automationScore = max(automationScore, 0.90)
+```
+
+Three measured margins back the 0.02, and the tightest is the one that matters: across 599
+synthetic human tap sessions with event timestamps quantized to a 60 Hz refresh boundary — the
+only plausible way a real hand could produce near-identical durations — the lowest CV observed
+is 0.086, still 4.3× clear. `durationCount ≥ 8` is the other half: the human floor climbs with
+sample count (0.035 at 4 taps, 0.112 at 8), and eight is where it clears 0.02 by ~6×.
+
+**The accessibility exclusion is the load-bearing part.** An assistive service holds every tap
+identically too — `fp-accessibility-user` measures `durationCv = 0.0000`, the single hardest
+adversary this rule has. Confidence damping already blocks the *classification*, but the score
+would still read 0.90, and a host app reading `automationScore` directly would act on it. So the
+override does not fire at all when an assistive service is active.
+
+It costs an attacker ±4 ms of hold jitter to defeat this, which is honest and documented rather
+than papered over — see `docs/threat-model.md` T11.
 
 ## Confidence
 
@@ -204,8 +243,9 @@ Measured by `shared/tools/probe.py` at default thresholds. Reproduce with
 | fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
 | fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
-| bot-jittered-taps | **UNKNOWN (known miss)** | 0.730 | 0.829 |
-| bot-record-replay | AUTOMATION | 0.900 | 0.811 |
+| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.764 |
+| bot-jittered-taps | AUTOMATION (§6.3) | 0.900 | 0.829 |
+| bot-record-replay | AUTOMATION (§6.2) | 0.900 | 0.811 |
 | bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
 | bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
 | boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
@@ -214,10 +254,11 @@ Measured by `shared/tools/probe.py` at default thresholds. Reproduce with
 Worst human score is 0.207 against a `humanThreshold` of 0.30 — a 0.09 margin. **Zero false
 positives across the guard suite.**
 
-`bot-jittered-taps` at 0.730 is a documented miss, not an oversight. Lowering
-`automationThreshold` to catch it would compress the margin protecting `fp-metronomic-human` and
-`fp-fast-human-tapper`, and the false-positive priority makes that trade unacceptable. See
-`docs/threat-model.md` T11.
+`bot-jittered-taps` was a documented miss at 0.730 until the §6.3 override. Lowering
+`automationThreshold` to reach it would have compressed the margin protecting
+`fp-metronomic-human` and `fp-fast-human-tapper`, and the false-positive priority makes that
+trade unacceptable — so the fix was a new evidence rule, not a threshold change. Every guard
+score in the table above is byte-identical before and after. See `docs/threat-model.md` T11.
 
 ## Why thresholds are configuration, not constants
 

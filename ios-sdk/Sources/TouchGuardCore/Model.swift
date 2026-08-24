@@ -249,6 +249,8 @@ public struct AnalysisResult: Sendable {
     public let details: [String: SignalDetails]
     public let strongSignalCount: Int
     public let decisiveReplay: Bool
+    /// The §6.3 override: tap hold times too uniform for a hand. Independent of `decisiveReplay`.
+    public let decisiveFixedHold: Bool
     public let accessibilityActive: Bool
 
     /// Number of distinct gesture types, which is what the confidence model actually uses.

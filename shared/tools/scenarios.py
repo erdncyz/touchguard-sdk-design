@@ -220,6 +220,38 @@ def bot_fixed_taps(n: int = 24, interval: float = 0.10) -> List[Sample]:
         t += interval
     return out
 
+def bot_appium_taps(seed: int = 41, n: int = 12) -> List[Sample]:
+    """An Appium / XCUITest suite driving a real app, modelled from a field capture.
+
+    The hardest tap-only automation case, and the one every graded signal gets wrong:
+
+    - Taps land on *different* UI targets, so `repetition` can never exceed its 0.55 offset
+      (tap pairs compare on position and duration only) and honestly reports 0.0 -- with 0.28 of
+      weight voting "human".
+    - Intervals are WebDriver round-trip latency, which is genuinely irregular: `intervalCv`,
+      `intervalQuantization` and `intervalEntropy` all read innocent. The script pays nothing
+      for this; the network gives it away for free.
+    - There are no path gestures, so `trajectory` is UNKNOWN.
+    - iOS reports no force on a device without 3D Touch and only two samples per tap, so
+      `environment` is UNAVAILABLE: `pressureCapable` is false, and `areaFlat` needs three
+      `major` samples in one gesture.
+
+    What is left is the one quantity the framework does not expose: the finger-down duration,
+    which is identical to the microsecond. Only the section 6.3 override can act on that.
+    """
+    rng = Rng(seed)
+    out: List[Sample] = []
+    t = 1.0
+    hold = 0.1
+    for i in range(n):
+        # Scripted element coordinates: a walk over distinct controls, not one hot spot.
+        x = 160.0 + float((i * 173) % 1120)
+        y = 420.0 + float((i * 397) % 2280)
+        out.append(Sample(0, DOWN, _round6(t), x, y, None, major=5.0))
+        out.append(Sample(0, UP, _round6(t + hold), x, y, None, major=5.0))
+        t += hold + rng.between(1.2, 5.5)
+    return out
+
 def bot_jittered_taps(seed: int = 7, n: int = 24) -> List[Sample]:
     """A 'human-like randomized' bot: coordinates and sleeps jittered, but the sleeps are
     still drawn from a 100 ms grid and the press duration is untouched."""

@@ -98,6 +98,9 @@ internal object SignalExtractor {
                 terms.add(Term(W_DURATION_CV, risk))
                 detail.put("durationCv", c)
                 detail.put("durationCvRisk", risk)
+                // Published for the section 6.3 override, which needs the sample count behind the
+                // CV: three identical holds are a coincidence, eight are a machine.
+                detail.put("durationCount", durations.size.toDouble())
             }
         }
 

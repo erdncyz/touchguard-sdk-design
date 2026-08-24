@@ -17,10 +17,42 @@ struct Dashboard: View {
     @State private var snapshot: DebugSnapshot?
     @State private var lastAction: String?
     @State private var userId: String?
+    @State private var trace: String = "—"
+    @State private var tapCount = 0
 
     var body: some View {
         NavigationView {
             List {
+                Section {
+                    Button {
+                        tapCount += 1
+                    } label: {
+                        Text("TAP TARGET  (\(tapCount))")
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("tapTarget")
+
+                    HStack(spacing: 10) {
+                        Button("Reset (bot)") { restartTrace("automation") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("resetBot")
+                        Button("Reset (finger)") { restartTrace("human") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("resetHuman")
+                    }
+
+                    Text(trace + "\n" + sdkLines())
+                        .font(.system(size: 11, design: .monospaced))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("trace")
+                } header: {
+                    Text("Measurement")
+                } footer: {
+                    Text("Raw UITouch values for the taps landing on this screen. Reset, run the "
+                         + "harness or tap by hand, then read the numbers.")
+                }
+
                 Section { VerdictCard(classification: classification, snapshot: snapshot) }
                 Section("Signals") { SignalsCard(snapshot: snapshot) }
                 Section("Identity") { IdentityCard(userId: userId, snapshot: snapshot) }
@@ -52,9 +84,41 @@ struct Dashboard: View {
         .task {
             while !Task.isCancelled {
                 snapshot = TouchGuard.shared.debugSnapshot()
+                TouchTrace.shared.attachIfNeeded()
+                trace = TouchTrace.shared.report()
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
         }
+    }
+
+    private func restartTrace(_ label: String) {
+        TouchTrace.shared.reset(label: label)
+        TouchGuard.shared.resetSession()
+        tapCount = 0
+    }
+
+    /// The engine's own view of the same taps, so the two can be compared in one screenshot.
+    private func sdkLines() -> String {
+        guard let s = snapshot else { return "sdk              waiting" }
+        let timing = Dictionary(uniqueKeysWithValues: s.details["timing"] ?? [])
+        let env = Dictionary(uniqueKeysWithValues: s.details["environment"] ?? [])
+        var out = [
+            "model            \(s.result.modelVersion)",
+            "verdict          \(s.result.classification.rawValue) "
+                + "score=\(fmt(s.result.automationScore)) raw=\(fmt(s.rawScore))",
+            "fixedHold        \(s.decisiveFixedHold)   strong=\(s.strongSignalCount)",
+            "sdk durationCv   " + (timing["durationCv"].map { fmt($0) } ?? "—")
+                + "  n=" + (timing["durationCount"].map { String(Int($0)) } ?? "—"),
+        ]
+        for (name, reading) in s.signals {
+            let value = reading.value.map { fmt($0) } ?? String(describing: reading.availability)
+            out.append("  " + name.padding(toLength: 12, withPad: " ", startingAt: 0) + value)
+        }
+        if !env.isEmpty {
+            out.append("env              "
+                + env.map { "\($0.key)=\(fmt($0.value))" }.sorted().joined(separator: " "))
+        }
+        return out.joined(separator: "\n")
     }
 
     private func apply(userId id: String?) {

@@ -2,7 +2,7 @@
 
 *[English](detection-spec.md)*
 
-**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.1.0` · **schemaVersion:** `1`
+**Spesifikasyon sürümü:** 1 · **modelVersion:** `1.2.0` · **schemaVersion:** `1`
 **Durum:** KURAL KOYUCU (NORMATİF). Bu belge, algılama motoru için tek doğruluk kaynağıdır.
 
 Kotlin (`touchguard-core`) ve Swift (`TouchGuardCore`) uygulamaları *bu* belgenin bağımsız portlarıdır (uyarlamalarıdır). Aralarında uyuşmazlık olduğunda, bu belge geçerli sayılır. Platformlar arası denklik (parity), `shared/test-vectors/` tarafından üretilen her sinyalde, `automationScore` üzerinde ve `confidence` üzerinde **±0.001** mutlak toleransla zorunlu kılınmıştır; `classification` tam olarak eşleşmelidir.
@@ -310,7 +310,46 @@ Daha sonra `automationScore`, `[0,1]` aralığına kilitlenir (clamped).
 
 Bu geçersiz kılma (override), doğrulama kapısını atlar (bypasses), bu yüzden kapıdan çok daha sıkı korunur. Ampirik gerekçe şudur: Bu kural için en zor *insan* düşmanı, tekrar eden aynı-yönlü akış (feed) kaydırmasıdır — var olan en yaygın jest davranışıdır ve yüzeysel olarak en çok tekrara (replay) benzeyenidir. `fp-repeated-scrolling`'e karşı ölçüldüğünde, insan kaydırması `dupGestureFraction = 0.10`'a ulaşır. Eşik 0.60'tır, en kötü insan vakasının kabaca **6 katı üzerindedir** ve bunun da ötesinde `repetition ≥ 0.95` gerektirir. Ayrıca §5.2 kopyaları (duplicates) yalnızca yol (path) çiftleri için iddia ettiği için, dokunuş (tap) oturumlarından da tetiklenemez.
 
-V1'deki **tek** belirleyici (decisive) geçersiz kılma budur. Yenileri aynı çıtayı (bar) aşmalıdır: kalıcı bir regresyon vektörü olarak Ek B'ye kaydedilmiş olan, onlara benzeyen en zor insan davranışına karşı ölçülmüş bir marj.
+Yeni geçersiz kılmalar aynı çıtayı (bar) aşmalıdır: kalıcı bir regresyon vektörü olarak Ek B'ye kaydedilmiş olan, onlara benzeyen en zor insan davranışına karşı ölçülmüş bir marj. §6.3, V1'deki ikinci ve son olanıdır.
+
+### 6.3 Belirleyici kanıt geçersiz kılması — makine-tutarlı dokunuş basılı tutma süresi
+
+Yalnızca-dokunuştan (tap-only) oluşan enjekte edilmiş girdi, kademeli (graded) sinyallerin hepsini birden yener ve bu bir tesadüf değildir:
+
+- Farklı hedeflere atılan dokunuşlarda `repetition` **0.0'ın üstüne çıkamaz**. §5.2 dokunuş çiftlerine yalnızca konum (0.25) ve süre (0.20) terimlerini verir; ikisinde de birebir aynı olan iki dokunuş bile `mean(s) = 0.20/0.45 ≈ 0.444`'e ulaşır ki bu 0.55 ofsetinin altındadır. Yani 0.28'lik ağırlığı, yapısal olarak değerlendiremediği bir kanıt üzerinden "insan" oyu verir.
+- Yol (path) jesti olmadığı için `trajectory` UNKNOWN'dır.
+- Kuvvet (force) algılaması olmayan bir cihazda `environment` UNAVAILABLE'dır: `pressureCapable` false'tur ve `areaFlat` tek bir jest içinde üç `major` örneği ister ki iki-örnekli bir dokunuşta bu asla olmaz (§5.5).
+- `intervalCv`, `intervalQuantization` ve `intervalEntropy`'nin üçü de masum okur, çünkü bir sürücünün (driver) gidiş-dönüş gecikmesi gerçekten düzensizdir. Betik (script) bunun için hiçbir bedel ödemez.
+
+Ayakta kalan tek şey, tehdit modelindeki otomasyon çerçevelerinin (frameworks) açmadığı parmak-basılı-tutma süresidir — §5.1'de `durationCv`'ye en yüksek ağırlığı zaten veren gerekçenin aynısı. Ama ağırlık yeterli değildir: yalnızca `timing`, `repetition` ve `coordinate` mevcutken doygunluğa ulaşmış bir `durationCv` nihai skorun sadece `0.28 × 0.35 / 0.68 = 0.144`'üne erişir. `bot-appium-taps` üzerinde ölçüldüğünde kademeli skor 0.235'tir — `HUMAN` — ve koşu uzadıkça saldırgan için *daha da iyileşir*.
+
+Bu nedenle, §6.1'den **sonra** ve §6.2'den bağımsız olarak uygulanır:
+
+```
+decisiveFixedHold = timing AVAILABLE
+                    ve durationCv hesaplanmış        (yani >= 3 dokunuş süresi, §5.1)
+                    ve durationCount >= 8            (decisiveMinTapDurations)
+                    ve durationCv    <= 0.02         (decisiveDurationCvMax)
+                    ve accessibilityActive DEĞİL
+
+if decisiveFixedHold:  automationScore = max(automationScore, 0.90)
+```
+
+`durationCount`, `cv(D)`'nin üzerinde ölçüldüğü dokunuş süresi sayısıdır ve tam bu amaçla `timing` detay torbasına (detail bag) yayımlanır.
+
+**Erişilebilirlik istisnası normatiftir ve taşıyıcıdır (load-bearing).** Bir yardımcı teknoloji servisi (assistive service) her dokunuşu birebir aynı süre basılı tutar: `fp-accessibility-user` `durationCv = 0.0000` ölçer. Geçersiz kılmanın öncülü (premise) "hiçbir *el* bu kadar tutarlı basılı tutamaz"dır ve yardımcı teknoloji servisi, bu öncülün ölçülebilir biçimde yanlış olduğu meşru bir el-dışı girdi kaynağıdır. §7.1'in "sönümleme skora değil güvene uygulanır" kuralı *ağırlıklı ortalamayı* yönetir; bir geçersiz kılma ise yapısı gereği ağırlıklı ortalama değildir ve yalnızca güven kapısına güvenmek, ana uygulamaya bir VoiceOver kullanıcısı için hâlâ 0.90'lık bir `automationScore` teslim ederdi. Etiket yerine skoru okuyan bir ana uygulama — ki §52 bunu açıkça teşvik eder — sınıflandırma ne derse desin yanlış bir suçlama üzerine hareket ederdi.
+
+**Ampirik gerekçe.** Üçü de `shared/tools/probe.py` ile yeniden üretilebilen üç bağımsız ölçüm:
+
+| En zor meşru vaka | En düşük `durationCv` | 0.02'ye göre marj |
+|---|---|---|
+| Kalibre edilmiş koruma takımı (taban `fp-no-pressure-device`) | 0.216 | 10.8× |
+| `n = 8`'de 599 sentetik insan dokunuş oturumu | 0.112 | 5.6× |
+| Aynısı, olay zaman damgaları 60 Hz yenileme sınırına nicelenmiş (quantized) | 0.086 | 4.3× |
+
+Üçüncü satır, eşiğin neden daha gevşek olmadığının nedenidir: ekran yenileme nicelemesi, gerçek bir elin neredeyse birebir aynı süreler üretebilmesinin tek makul mekanizmasıdır ve 0.02 ondan uzakta durur. `durationCount >= 8` ise eşiğin neden daha sıkı olmadığının nedenidir — insan tabanı örnek sayısıyla yükselir (4 dokunuşta 0.035, 7'de 0.078, 8'de 0.112) ve sekiz, bu tabanın §6.2'nin emsal olarak koyduğu ~6× marjla 0.02'yi aştığı yerdir. Dört dokunuşta marj 1.75× olurdu.
+
+**Bilinen sınırlama.** Basılı tutma süresine ±4 ms'lik bir titreşim (jitter) `durationCv`'yi 0.024'e çıkarır ve bu geçersiz kılmayı yener; kademeli skor o zaman ≈ 0.205'e döner. Bu, §5.1'in `intervalCv`'siyle aynı sınıftan bir sınırlamadır: bu ipucu, ilgili niceliği değiştirmeyi bilen bir saldırgana karşı değersizdir. Bedeli, dokunuş başına bir W3C Actions `pause`'udur ki XCUITest'in kendi `tap()`'i bunu sunmaz. İnce ayarla silinmek yerine buraya kaydedilmiştir, çünkü alternatif — daha gevşek bir eşik — koruma takımının vazgeçmeye razı olmadığı yanlış-pozitif marjını harcar.
 
 ## 7. `confidence` (güven)
 
@@ -383,6 +422,8 @@ decisiveRepetitionMin            = 0.95
 decisiveDupGestureMin            = 0.60
 decisiveMinPairs                 = 12
 decisiveMinGestures              = 8
+decisiveDurationCvMax            = 0.02
+decisiveMinTapDurations          = 8
 decisiveScoreFloor               = 0.90
 confidenceFullSampleCount        = 8
 accessibilitySampleMultiplier    = 3
@@ -480,21 +521,23 @@ Bu vektörler KESİNLİKLE `AUTOMATION` üretmemelidir. Bunlardan herhangi birin
 
 Bunların her biri, tek bir sinyalin haklı olarak doygunluğa (saturates) ulaştığı durumlardır, dolayısıyla toplu olarak doğrulama (corroboration) kapısı için test takımıdır (test suite). Ölçülen en kötü insan skoru, 0.30'luk `humanThreshold` ve 0.75'lik `automationThreshold`'a karşı 0.207'dir.
 
-`fp-accessibility-user`, `HUMAN`'a ulaşmayan tek vektördür ve bu ucu ucuna bir kaçırış değil (near-miss), tasarlanan sonuçtur: sentezlenen (synthesized) yardımcı (assistive) girdi bu motor tarafından davranışsal olarak yorumlanamaz, bu nedenle doğru (truthful) cevap `UNKNOWN`'dur. Bu, hem doğrulama (corroboration) kapısı hem de §7.1 güven sönümlemesi (confidence damping) ile iki kat korunur.
+`fp-accessibility-user`, `HUMAN`'a ulaşmayan tek vektördür ve bu ucu ucuna bir kaçırış değil (near-miss), tasarlanan sonuçtur: sentezlenen (synthesized) yardımcı (assistive) girdi bu motor tarafından davranışsal olarak yorumlanamaz, bu nedenle doğru (truthful) cevap `UNKNOWN`'dur. Bu, üç kat korunur — doğrulama (corroboration) kapısı, §7.1 güven sönümlemesi (confidence damping) ve `automationScore`'unu 0.90'a yükseltmek yerine 0.305'te tutan §6.3 erişilebilirlik istisnası. `durationCv`'si 0.0000'dır: §6.3 için farkla en zor düşmandır ve güvende olmasının tek nedeni istisnanın açıkça yazılmış olmasıdır.
 
 ### Ölçülen tespit kapsamı (Measured detection coverage)
 
 Aynı motor, aynı sabitler, otomasyon senaryoları (scenarios) üzerinden çalıştırıldı:
 
-| Vektör | Tehdit | Skor | Sonuç |
-|---|---|---|---|
-| `bot-fixed-taps` | temel otomatik tıklayıcı / `adb shell input tap` | 1.000 | AUTOMATION |
-| `bot-linear-swipes` | betiklenmiş doğrusal sürüklemeler (UIAutomator/XCUITest) | 0.956 | AUTOMATION |
-| `bot-record-replay` | kaydet/oynat (record/replay) araçları | 0.900 | AUTOMATION |
-| `bot-jittered-taps` | insan-benzeri rastgeleleştirilmiş otomasyon | 0.730 | **UNKNOWN** |
+| Vektör | Tehdit | Skor | Yakalayan | Sonuç |
+|---|---|---|---|---|
+| `bot-fixed-taps` | temel otomatik tıklayıcı / `adb shell input tap` | 1.000 | kademeli skor | AUTOMATION |
+| `bot-linear-swipes` | betiklenmiş doğrusal sürüklemeler (UIAutomator/XCUITest) | 0.956 | kademeli skor | AUTOMATION |
+| `bot-record-replay` | kaydet/oynat (record/replay) araçları | 0.900 | §6.2 replay | AUTOMATION |
+| `bot-jittered-taps` | insan-benzeri rastgeleleştirilmiş otomasyon | 0.900 | §6.3 sabit tutma | AUTOMATION |
+| `bot-appium-taps` | ayrı UI hedeflerinde Appium/XCUITest takımı | 0.900 | §6.3 sabit tutma | AUTOMATION |
 
-`bot-jittered-taps` **bilinen bir ıskalamadır (miss)**, ince ayarla silinmek (tuned away) yerine buraya kaydedilmiştir. Koordinatları rastgeleleştirir (randomises) ve o kadar iyi uyur (sleeps) ki yalnızca `repetition` doygunluğa (saturates) ulaşır ve 0.730'luk değeri 0.75 eşiğinin hemen altına (under) düşer. Onu yakalamak için eşiği düşürmek, `fp-metronomic-human` ve `fp-fast-human-tapper`'ı sınıra yaklaştıracaktır ve §48 bu takası (trade) kabul edilemez kılar.
-Doğru yönetim, §52'nin açıkladığı yönetimdir: yalnızca etiket değil skor (score), 0.730'un diğer sinyallerin yanında eyleme geçirilebilir (actionable) olduğu backend risk motoruna (engine) gider. Bkz. `docs/threat-model.md`.
+`bot-jittered-taps`, `modelVersion` 1.2.0'a kadar 0.730'da **bilinen bir ıskalamaydı (miss)**. Koordinatları rastgeleleştirir (randomises) ve o kadar iyi uyur (sleeps) ki yalnızca `repetition` doygunluğa ulaşır; 0.730'a inmek için `automationThreshold`'u düşürmek `fp-metronomic-human` ve `fp-fast-human-tapper`'ı sınıra yaklaştıracaktı ki §48 bunu yasaklar. §6.3 onu bir eşiğe dokunmadan yakalar, çünkü hiç rastgeleleştirmediği nicelik basma süresiydi.
+
+`bot-appium-taps`, §6.3'ün kendisi için yazıldığı vektördür ve sabitlenmiş (pinned) olmasının nedeni şudur: `timing` 0.505, `repetition` 0.0, `coordinate` 0.0, `trajectory` UNKNOWN ve `environment` UNAVAILABLE okur — `strongSignalCount` **sıfırdır**, yani hem kademeli yol hem §6.1 kapısı "insan" der. Gelecekteki bir değişiklik bu vektörü kademeli skordan geçirirse, geçersiz kılma test edilmiyor demektir.
 
 ## Ek C — referans materyali
 

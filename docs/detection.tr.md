@@ -96,7 +96,7 @@ Bu, yanlış pozitiflere (false positives) karşı birincil yapısal savunmadır
 
 Ağırlıklı bir ortalama *"bir boyut kesin sonuç verir (conclusive)"* durumunu ifade edemez. Kayıt/yeniden oynatma (Record/replay) tam olarak bu durumdur: yeniden oynatılan yollar gerçekten insandı, bu nedenle zamanlama (0.297) ve yörünge (0.128) dürüstçe masum (innocent) olarak okunur ve kesin tekrarlama bulgusunun (1.000) ortalamasını 0.470'e düşürür — `UNKNOWN`.
 
-Bu nedenle dört eşzamanlı koruma (guard) ile dar bir geçersiz kılma (override) mevcuttur (şartname §6.2):
+Bu nedenle iki dar geçersiz kılma (override) mevcuttur. İlkinde (şartname §6.2) dört eşzamanlı koruma (guard) vardır:
 
 ```
 repetition AVAILABLE and repetition ≥ 0.95 and dupGestureFraction ≥ 0.60
@@ -105,6 +105,29 @@ repetition AVAILABLE and repetition ≥ 0.95 and dupGestureFraction ≥ 0.60
 ```
 
 0.60 kopya hareket (duplicate-gesture) eşiği, en zorlu meşru benzerine (legitimate lookalike) göre kalibre edilmiştir: bir akışı (feed) tekrar tekrar kaydıran (scrolling) bir insan; bu 0.10 olarak ölçülür. ~6 katlık bir marj (margin) güvenlik bütçesidir.
+
+### İkinci geçersiz kılma: makine-tutarlı dokunuş basma süresi
+
+Yalnızca-dokunuştan oluşan enjekte girdi — gerçek bir uygulamada dolaşan bir Appium veya XCUITest takımı — kademeli (graded) sinyallerin hepsini aynı anda yener ve her biri *dürüstçe* yanılır:
+
+- `repetition` 0.0 okur ve **başka bir şey okuyamaz**. Farklı hedeflere atılan dokunuşlar yalnızca konum ve süre üzerinden karşılaştırılır, yani aritmetik tavan `0.20/0.45 ≈ 0.444`'tür ve bu 0.55 ofsetinin altındadır. 0.28'lik ağırlığı, cevaplayamadığı bir soruda "insan" oyu verir.
+- `trajectory` UNKNOWN'dır — yol (path) yoktur.
+- `environment` UNAVAILABLE'dır — kuvvet sensörü yoktur ve iki-örnekli bir dokunuş `areaFlat`'ın üç-örnek tabanını asla karşılamaz.
+- Aralık (interval) öznitelikleri masum okur, çünkü WebDriver gidiş-dönüş gecikmesi gerçekten düzensizdir. Betik bunu bedavaya alır.
+
+Geriye kalan tek şey, mikrosaniyesine kadar aynı olan basma süresidir. Ama doygunluğa ulaşmış bir `durationCv` skorun yalnızca `0.28 × 0.35 / 0.68 = 0.144`'ü kadar değerlidir; bu yüzden `bot-appium-taps` üzerindeki kademeli karar 0.235'tir — HUMAN — ve koşu uzadıkça saldırgan için *iyileşir*.
+
+```
+timing AVAILABLE ve durationCv ≤ 0.02 ve durationCount ≥ 8
+  ve accessibilityActive DEĞİL
+    → automationScore = max(automationScore, 0.90)
+```
+
+0.02'yi üç ölçülmüş marj destekler ve en sıkısı en önemlisidir: olay zaman damgaları 60 Hz yenileme sınırına nicelenmiş 599 sentetik insan dokunuş oturumunda — gerçek bir elin neredeyse birebir aynı süreler üretebilmesinin tek makul yolu — gözlenen en düşük CV 0.086'dır, hâlâ 4.3× uzakta. `durationCount ≥ 8` ise diğer yarısıdır: insan tabanı örnek sayısıyla tırmanır (4 dokunuşta 0.035, 8'de 0.112) ve sekiz, 0.02'yi ~6× marjla aştığı yerdir.
+
+**Taşıyıcı (load-bearing) kısım erişilebilirlik istisnasıdır.** Bir yardımcı teknoloji servisi de her dokunuşu birebir aynı tutar — `fp-accessibility-user` `durationCv = 0.0000` ölçer, bu kuralın sahip olduğu tek en zor düşman. Güven sönümlemesi *sınıflandırmayı* zaten engeller, ama skor hâlâ 0.90 okurdu ve `automationScore`'u doğrudan okuyan bir ana uygulama buna göre hareket ederdi. Bu yüzden yardımcı teknoloji servisi etkinken geçersiz kılma hiç tetiklenmez.
+
+Bunu yenmenin saldırgana maliyeti ±4 ms'lik basma titreşimidir (jitter); üstü örtülmek yerine dürüstçe belgelenmiştir — `docs/threat-model.md` T11'e bakın.
 
 ## Güven
 
@@ -149,8 +172,9 @@ Varsayılan eşik değerlerinde `shared/tools/probe.py` tarafından ölçülmü�
 | fp-fast-human-tapper | HUMAN | 0.189 | 0.904 |
 | fp-metronomic-human | HUMAN | 0.207 | 0.791 |
 | fp-accessibility-user | UNKNOWN | 0.305 | 0.376 |
-| bot-jittered-taps | **UNKNOWN (bilinen kaçırma)** | 0.730 | 0.829 |
-| bot-record-replay | AUTOMATION | 0.900 | 0.811 |
+| bot-appium-taps | AUTOMATION (§6.3) | 0.900 | 0.764 |
+| bot-jittered-taps | AUTOMATION (§6.3) | 0.900 | 0.829 |
+| bot-record-replay | AUTOMATION (§6.2) | 0.900 | 0.811 |
 | bot-linear-swipes | AUTOMATION | 0.956 | 0.865 |
 | bot-fixed-taps | AUTOMATION | 1.000 | 0.908 |
 | boundary-3-taps | UNKNOWN (LOW_CONFIDENCE) | 0.000 | 0.298 |
@@ -158,7 +182,7 @@ Varsayılan eşik değerlerinde `shared/tools/probe.py` tarafından ölçülmü�
 
 En kötü insan skoru, 0.30'luk bir `humanThreshold` (insan eşiği) değerine karşı 0.207'dir — 0.09 marj. **Koruma takımı (guard suite) genelinde sıfır yanlış pozitif (false positive).**
 
-0.730'daki `bot-jittered-taps` belgelenmiş bir kaçırmadır (miss), bir gözden kaçırma (oversight) değildir. Bunu yakalamak için `automationThreshold` değerini düşürmek, `fp-metronomic-human` ve `fp-fast-human-tapper`'ı koruyan marjı sıkıştırırdı ve yanlış pozitif önceliği (false-positive priority) bu takası (trade) kabul edilemez kılar. `docs/threat-model.md` T11'e bakın.
+`bot-jittered-taps`, §6.3 geçersiz kılmasına kadar 0.730'da belgelenmiş bir kaçırmaydı (miss). Ona ulaşmak için `automationThreshold` değerini düşürmek, `fp-metronomic-human` ve `fp-fast-human-tapper`'ı koruyan marjı sıkıştırırdı ve yanlış pozitif önceliği (false-positive priority) bu takası kabul edilemez kılar — bu yüzden çözüm bir eşik değişikliği değil, yeni bir kanıt kuralı oldu. Yukarıdaki tablodaki her koruma skoru öncesi ve sonrasında bit-bit aynıdır. `docs/threat-model.md` T11'e bakın.
 
 ## Neden eşik değerleri sabit değil de yapılandırmadır
 

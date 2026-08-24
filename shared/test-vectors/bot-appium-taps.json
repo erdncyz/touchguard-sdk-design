@@ -1,0 +1,235 @@
+{
+  "name": "bot-appium-taps",
+  "specVersion": 1,
+  "description": "Appium/XCUITest driving a real app, modelled from a field capture: taps on distinct UI targets, so repetition is structurally 0.0; WebDriver latency makes the intervals genuinely irregular; no path gestures, so trajectory is UNKNOWN; no force and two samples per tap, so environment is UNAVAILABLE. Every graded signal reads human. Detection rests entirely on the section 6.3 fixed-hold override.",
+  "category": "automation",
+  "screen": {
+    "width": 1440,
+    "height": 3120
+  },
+  "tolerance": 0.001,
+  "samples": [
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 1.0,
+      "x": 160.0,
+      "y": 420.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 1.1,
+      "x": 160.0,
+      "y": 420.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 3.383418,
+      "x": 333.0,
+      "y": 817.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 3.483418,
+      "x": 333.0,
+      "y": 817.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 8.972329,
+      "x": 506.0,
+      "y": 1214.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 9.072329,
+      "x": 506.0,
+      "y": 1214.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 14.110393,
+      "x": 679.0,
+      "y": 1611.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 14.210393,
+      "x": 679.0,
+      "y": 1611.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 16.208206,
+      "x": 852.0,
+      "y": 2008.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 16.308206,
+      "x": 852.0,
+      "y": 2008.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 20.55774,
+      "x": 1025.0,
+      "y": 2405.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 20.65774,
+      "x": 1025.0,
+      "y": 2405.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 23.052938,
+      "x": 1198.0,
+      "y": 522.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 23.152938,
+      "x": 1198.0,
+      "y": 522.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 24.422788,
+      "x": 251.0,
+      "y": 919.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 24.522788,
+      "x": 251.0,
+      "y": 919.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 26.592708,
+      "x": 424.0,
+      "y": 1316.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 26.692708,
+      "x": 424.0,
+      "y": 1316.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 29.462632,
+      "x": 597.0,
+      "y": 1713.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 29.562632,
+      "x": 597.0,
+      "y": 1713.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 34.792531,
+      "x": 770.0,
+      "y": 2110.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 34.892531,
+      "x": 770.0,
+      "y": 2110.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "DOWN",
+      "t": 37.810283,
+      "x": 943.0,
+      "y": 2507.0,
+      "major": 5.0
+    },
+    {
+      "pointerId": 0,
+      "phase": "UP",
+      "t": 37.910283,
+      "x": 943.0,
+      "y": 2507.0,
+      "major": 5.0
+    }
+  ],
+  "expected": {
+    "classification": "AUTOMATION",
+    "classificationReason": "SCORE_AUTOMATION",
+    "gestureCount": 12,
+    "gestureTypes": {
+      "TAP": 12
+    },
+    "signals": {
+      "timing": {
+        "availability": "AVAILABLE",
+        "value": 0.505
+      },
+      "repetition": {
+        "availability": "AVAILABLE",
+        "value": 0.0
+      },
+      "trajectory": {
+        "availability": "UNKNOWN"
+      },
+      "coordinate": {
+        "availability": "AVAILABLE",
+        "value": 0.0
+      },
+      "environment": {
+        "availability": "UNAVAILABLE"
+      }
+    },
+    "automationScore": 0.9,
+    "confidence": 0.764
+  }
+}

@@ -18,6 +18,7 @@ CASES = [
     ("human-taps-5 (thin)",    sc.human_taps_only(13, 5),               1440, 3120, False),
     ("bot-fixed-taps",         sc.bot_fixed_taps(),                     1440, 3120, False),
     ("bot-jittered-taps",      sc.bot_jittered_taps(),                  1440, 3120, False),
+    ("bot-appium-taps",        sc.bot_appium_taps(),                    1440, 3120, False),
     ("bot-linear-swipes",      sc.bot_linear_swipes(),                  1440, 3120, False),
     ("bot-record-replay",      sc.bot_record_replay(),                  1440, 3120, False),
     ("fp-fast-human-tapper",   sc.fast_human_tapper(),                  1440, 3120, False),
@@ -55,6 +56,12 @@ for name, samples, w, h, access in CASES:
     msim = rd.get("meanSimilarity")
     extra = ("" if dup is None
              else f"  [pairs={rd.get('pairs')} meanSim={msim:.3f} dupGest={dup:.3f}]")
+    td = r.details.get("timing") or {}
+    if td.get("durationCv") is not None:
+        extra += f" [durCv={td['durationCv']:.4f} n={int(td.get('durationCount', 0))}]"
+    fired = [k for k in ("decisiveReplay", "decisiveFixedHold") if r.details.get(k)]
+    if fired:
+        extra += "  OVERRIDE:" + ",".join(fired)
     print(f"{name:<24} {r.classification:<11} {r.automation_score:>6.3f} {r.confidence:>6.3f} "
           f"{r.gesture_count:>3}  "
           f"{fmt(*s['timing']):>9} {fmt(*s['repetition']):>9} {fmt(*s['trajectory']):>9} "

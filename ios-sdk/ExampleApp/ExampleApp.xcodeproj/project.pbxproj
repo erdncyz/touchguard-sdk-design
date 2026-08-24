@@ -13,12 +13,18 @@
 
 /* Begin PBXFileReference section */
 		TG0000000000000000000601 /* ExampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExampleApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		TG0000000000000000000602 /* MeasureUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MeasureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		TG0000000000000000000101 /* ExampleApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ExampleApp;
+			sourceTree = "<group>";
+		};
+		TG0000000000000000000102 /* MeasureUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MeasureUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -40,6 +46,7 @@
 			isa = PBXGroup;
 			children = (
 				TG0000000000000000000101 /* ExampleApp */,
+				TG0000000000000000000102 /* MeasureUITests */,
 				TG0000000000000000000502 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +55,7 @@
 			isa = PBXGroup;
 			children = (
 				TG0000000000000000000601 /* ExampleApp.app */,
+				TG0000000000000000000602 /* MeasureUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,6 +87,25 @@
 			productReference = TG0000000000000000000601 /* ExampleApp.app */;
 			productType = "com.apple.product-type.application";
 		};
+		TG0000000000000000000702 /* MeasureUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = TG0000000000000000000803 /* Build configuration list for PBXNativeTarget "MeasureUITests" */;
+			buildPhases = (
+				TG0000000000000000000903 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TG0000000000000000000D01 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				TG0000000000000000000102 /* MeasureUITests */,
+			);
+			name = MeasureUITests;
+			productName = MeasureUITests;
+			productReference = TG0000000000000000000602 /* MeasureUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -91,6 +118,10 @@
 				TargetAttributes = {
 					TG0000000000000000000701 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					TG0000000000000000000702 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = TG0000000000000000000701;
 					};
 				};
 			};
@@ -112,6 +143,7 @@
 			projectRoot = "";
 			targets = (
 				TG0000000000000000000701 /* ExampleApp */,
+				TG0000000000000000000702 /* MeasureUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -134,7 +166,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		TG0000000000000000000903 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TG0000000000000000000D01 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = TG0000000000000000000701 /* ExampleApp */;
+			targetProxy = TG0000000000000000000E01 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		TG0000000000000000000E01 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = TG0000000000000000000A01 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TG0000000000000000000701;
+			remoteInfo = ExampleApp;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin XCBuildConfiguration section */
 		TG0000000000000000000C01 /* Debug */ = {
@@ -227,9 +284,52 @@
 			};
 			name = Release;
 		};
+		TG0000000000000000000C05 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H75Z7U427Y;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.touchguard.example1.MeasureUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ExampleApp;
+			};
+			name = Debug;
+		};
+		TG0000000000000000000C06 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H75Z7U427Y;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.touchguard.example1.MeasureUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ExampleApp;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		TG0000000000000000000803 /* Build configuration list for PBXNativeTarget "MeasureUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TG0000000000000000000C05 /* Debug */,
+				TG0000000000000000000C06 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		TG0000000000000000000801 /* Build configuration list for PBXNativeTarget "ExampleApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

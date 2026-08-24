@@ -87,6 +87,7 @@ public object DetectionEngine {
                 details = details,
                 strongSignalCount = 0,
                 decisiveReplay = false,
+                decisiveFixedHold = false,
                 accessibilityActive = accessibilityActive,
             )
         }
@@ -113,6 +114,27 @@ public object DetectionEngine {
                 gestureCount >= config.decisiveMinGestures
             ) {
                 decisiveReplay = true
+                automationScore = max(automationScore, config.decisiveScoreFloor)
+            }
+        }
+
+        // Section 6.3 -- machine-uniform tap hold time. Excluded when an assistive service is
+        // active: the override's premise is that no *hand* holds this uniformly, and an assistive
+        // service is a legitimate non-hand input source that measurably does
+        // (fp-accessibility-user reads durationCv = 0.0000). Damping it on confidence alone would
+        // still hand the host app an automationScore of 0.90 for a TalkBack user, which is a false
+        // accusation whatever the classification says.
+        val timingDetail = details["timing"]
+        val durationCv = timingDetail?.values?.get("durationCv")
+        var decisiveFixedHold = false
+        if (signals.timing.availability == Availability.AVAILABLE && durationCv != null &&
+            !accessibilityActive
+        ) {
+            val durationCount = timingDetail.values["durationCount"] ?: 0.0
+            if (durationCv <= config.decisiveDurationCvMax &&
+                durationCount >= config.decisiveMinTapDurations.toDouble()
+            ) {
+                decisiveFixedHold = true
                 automationScore = max(automationScore, config.decisiveScoreFloor)
             }
         }
@@ -154,6 +176,7 @@ public object DetectionEngine {
         fusionDetail.put("availableWeight", availableWeight)
         fusionDetail.put("strongSignals", strongCount.toDouble())
         fusionDetail.put("decisiveReplay", decisiveReplay)
+        fusionDetail.put("decisiveFixedHold", decisiveFixedHold)
         details["fusion"] = fusionDetail
 
         val classification: TouchClassification
@@ -194,6 +217,7 @@ public object DetectionEngine {
             details = details,
             strongSignalCount = strongCount,
             decisiveReplay = decisiveReplay,
+            decisiveFixedHold = decisiveFixedHold,
             accessibilityActive = accessibilityActive,
         )
     }
