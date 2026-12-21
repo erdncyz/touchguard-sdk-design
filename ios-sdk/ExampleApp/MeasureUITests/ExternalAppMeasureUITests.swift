@@ -60,7 +60,7 @@ final class ExternalAppMeasureUITests: XCTestCase {
     /// different fixes. Drives Safari rather than the app under test, because it must answer the
     /// network question without depending on the SDK's own transport.
     ///
-    ///   TG_PROBE_URL   the URL to load (e.g. http://172.28.34.23:8000/ui)
+    ///   TG_PROBE_URL   the URL to load (e.g. http://192.168.1.24:8000/ui)
     ///   TG_PROBE_TEXT  a string that only appears when the page really loaded
     func testDeviceCanReachIngestHost() throws {
         guard let probe = env("TG_PROBE_URL") else {
